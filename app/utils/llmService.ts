@@ -6,6 +6,38 @@ const log = createLogger('llm');
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+/** Gemini model for AI notes; override with GEMINI_MODEL. */
+const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+
+/** Placeholder a prompt must contain; the lecture transcript replaces it. */
+export const TRANSCRIPT_PLACEHOLDER = '{{TRANSCRIPT}}';
+
+/**
+ * Put the transcript into the prompt. A replacer function keeps `$&`, `$'` and friends
+ * in the transcript literal instead of being read as replacement patterns.
+ */
+const MAX_CUSTOM_PROMPT_LENGTH = 20000;
+
+/**
+ * Read an optional custom prompt from a request body.
+ * Returns an error message when it can't be used, so the route can answer 400.
+ */
+export function readCustomPrompt(value: unknown): { prompt?: string; error?: string } {
+  if (value === undefined || value === null || value === '') return {};
+  if (typeof value !== 'string') return { error: 'customPrompt must be a string' };
+  if (value.length > MAX_CUSTOM_PROMPT_LENGTH) {
+    return { error: `Custom prompt is longer than ${MAX_CUSTOM_PROMPT_LENGTH} characters` };
+  }
+  if (!value.includes(TRANSCRIPT_PLACEHOLDER)) {
+    return { error: `Custom prompt must include the ${TRANSCRIPT_PLACEHOLDER} placeholder` };
+  }
+  return { prompt: value };
+}
+
+export function fillPrompt(template: string, transcript: string): string {
+  return template.replace(TRANSCRIPT_PLACEHOLDER, () => transcript);
+}
+
 // Per-provider rate limiters for better parallelism
 // Groq: 30 RPM free tier - increased interval to avoid rate limiting
 // Gemini: 60 RPM free tier, so ~1 second between requests
@@ -55,27 +87,32 @@ async function waitForProviderSlot(provider: 'groq' | 'gemini'): Promise<void> {
 async function callProviderWithRateLimit(
   provider: 'groq' | 'gemini',
   prompt: string,
-  keys: { gemini?: string; groq?: string }
+  keys: { gemini?: string; groq?: string },
+  signal?: AbortSignal
 ): Promise<string> {
   const state = providerState[provider];
 
   // Use concurrency limiter to control parallel requests
   return state.concurrencyLimit(async () => {
+    signal?.throwIfAborted();
     // Wait for rate limit slot
     await waitForProviderSlot(provider);
+    signal?.throwIfAborted();
 
-    return callProviderInternal(provider, prompt, keys);
+    return callProviderInternal(provider, prompt, keys, signal);
   });
 }
 
 async function callProviderInternal(
   provider: 'groq' | 'gemini',
   prompt: string,
-  keys: { gemini?: string; groq?: string }
+  keys: { gemini?: string; groq?: string },
+  signal?: AbortSignal
 ): Promise<string> {
   if (provider === 'groq') {
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
+      signal,
       headers: {
         'Authorization': `Bearer ${keys.groq}`,
         'Content-Type': 'application/json',
@@ -105,12 +142,15 @@ async function callProviderInternal(
     const data = await response.json();
     return data.choices?.[0]?.message?.content || '';
   } else {
+    // Key in a header, not the URL, so proxies and access logs never see it.
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${keys.gemini}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,
       {
         method: 'POST',
+        signal,
         headers: {
           'Content-Type': 'application/json',
+          'x-goog-api-key': keys.gemini ?? '',
         },
         body: JSON.stringify({
           contents: [{
@@ -154,6 +194,8 @@ export interface AiOptions {
   anthropicApiKey?: string;
   groqApiKey?: string;
   geminiApiKey?: string;
+  /** Aborts provider calls when the user cancels or disconnects. */
+  signal?: AbortSignal;
 }
 
 type ProviderName = 'claude-cli' | 'claude-api' | 'groq' | 'gemini';
@@ -180,13 +222,13 @@ async function callGroqOrGemini(provider: 'groq' | 'gemini', prompt: string, opt
 
   for (let attempt = 0; ; attempt++) {
     try {
-      const text = await callProviderWithRateLimit(provider, prompt, keys);
+      const text = await callProviderWithRateLimit(provider, prompt, keys, options.signal);
       if (!text) throw new Error('No content generated');
       return text;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const rateLimited = message === '429' || message.includes('Too Many Requests');
-      if (rateLimited && attempt < maxRetries) {
+      if (rateLimited && attempt < maxRetries && !options.signal?.aborted) {
         log.warn('Rate limited, retrying', { provider, backoffMs, attempt: attempt + 1, maxRetries });
         await sleep(backoffMs);
         backoffMs *= 1.5;
@@ -203,17 +245,15 @@ export async function generateStructuredNotes(
   customPrompt?: string,
   options: AiOptions = {}
 ): Promise<GenerateNotesResult> {
-  let prompt: string;
-  if (customPrompt) {
-    prompt = customPrompt.replace('{{TRANSCRIPT}}', vttContent);
-  } else {
+  let template = customPrompt;
+  if (!template) {
     // Load default prompt template from external file
     const fs = await import('fs/promises');
     const path = await import('path');
     const promptPath = path.join(process.cwd(), 'app/prompts/noteGeneration.txt');
-    const promptTemplate = await fs.readFile(promptPath, 'utf-8');
-    prompt = promptTemplate.replace('{{TRANSCRIPT}}', vttContent);
+    template = await fs.readFile(promptPath, 'utf-8');
   }
+  const prompt = fillPrompt(template, vttContent);
 
   const fallback = (error: string): GenerateNotesResult => ({
     content: `# ${lectureTitle}\n\n${vttContent}`,
@@ -232,15 +272,17 @@ export async function generateStructuredNotes(
     try {
       let text: string;
       if (provider === 'claude-cli') {
-        text = await generateWithClaudeCli(prompt);
+        text = await generateWithClaudeCli(prompt, options.signal);
       } else if (provider === 'claude-api') {
-        text = await generateWithClaudeApi(prompt, options.anthropicApiKey);
+        text = await generateWithClaudeApi(prompt, options.anthropicApiKey, options.signal);
       } else {
         text = await callGroqOrGemini(provider, prompt, options);
       }
       log.info('Generated notes', { provider });
       return { content: text, llmSuccess: true, provider };
     } catch (error) {
+      // Cancelled: don't fall through to the next provider.
+      if (options.signal?.aborted) throw error;
       lastError = provider === 'claude-api'
         ? describeClaudeApiError(error)
         : error instanceof Error ? error.message : String(error);
@@ -251,15 +293,4 @@ export async function generateStructuredNotes(
   // All providers failed - return raw transcript as fallback but mark as failure
   log.warn('All LLM providers failed, returning raw transcript', { providers });
   return fallback(lastError || 'All AI providers failed');
-}
-
-// Export concurrency limit for use in download route
-export function getProviderConcurrencyLimit(): number {
-  const GROQ_API_KEY = process.env.GROQ_API_KEY;
-  const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-
-  // Return the concurrency limit of the primary provider
-  if (GROQ_API_KEY) return 3;
-  if (GEMINI_API_KEY) return 5;
-  return 1;
 }
