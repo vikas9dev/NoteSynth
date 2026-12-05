@@ -1,7 +1,8 @@
-'use client';
-
+import { postMetadata } from '../posts';
 import Link from 'next/link';
 import { ArrowLeftIcon, ClockIcon, CalendarIcon, SparklesIcon, PlayIcon, RocketLaunchIcon, LightBulbIcon, DocumentTextIcon } from '@heroicons/react/24/outline';
+
+export const metadata = postMetadata('what-is-notesynth');
 
 export default function WhatIsNoteSynth() {
     return (

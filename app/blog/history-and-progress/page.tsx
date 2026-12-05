@@ -1,8 +1,9 @@
-'use client';
-
+import { postMetadata } from '../posts';
 import Link from 'next/link';
 import BlogFigure from '../../components/BlogFigure';
 import { ArrowLeftIcon, ClockIcon, CalendarIcon, TableCellsIcon, FolderOpenIcon, ArrowPathIcon, CheckCircleIcon, XCircleIcon } from '@heroicons/react/24/outline';
+
+export const metadata = postMetadata('history-and-progress');
 
 export default function HistoryAndProgressFeatures() {
     return (

@@ -1,8 +1,9 @@
-'use client';
-
+import { postMetadata } from '../posts';
 import Link from 'next/link';
 import BlogFigure from '../../components/BlogFigure';
 import { ArrowLeftIcon, ClockIcon, CalendarIcon, AdjustmentsHorizontalIcon, CommandLineIcon, DocumentDuplicateIcon, ShieldCheckIcon, BoltIcon } from '@heroicons/react/24/outline';
+
+export const metadata = postMetadata('new-features-customization');
 
 export default function NewFeaturesCustomization() {
     return (
