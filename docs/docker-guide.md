@@ -137,6 +137,7 @@ None are required. API keys are normally entered by each user in **Settings → 
 | `ANTHROPIC_API_KEY` | No | Server-wide Claude API key |
 | `GROQ_API_KEY` | No | Server-wide Groq API key |
 | `GEMINI_API_KEY` | No | Server-wide Gemini API key |
+| `GEMINI_MODEL` | No | Model for Gemini calls (default: `gemini-2.5-flash`) |
 | `CLAUDE_MODEL` | No | Model for Claude API calls (default: `claude-opus-5-5`) |
 | `LOG_DIR` / `LOG_TO_FILE` | No | Server log folder (default: `logs/`) / set `false` to disable file logs |
 | `PORT` | No | Port to run on (default: 3000) |

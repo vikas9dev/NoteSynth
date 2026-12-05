@@ -4,9 +4,11 @@ import { useState, useEffect } from 'react';
 import { UdemyCourse } from '../../types/udemy';
 import { LockClosedIcon, CheckCircleIcon, ExclamationCircleIcon, BeakerIcon } from '@heroicons/react/24/outline';
 import { SparklesIcon } from '@heroicons/react/24/solid';
+import { storageGet, storageGetJson, storageRemove, storageSet } from '../../utils/storage';
 
 interface CookieInputProps {
-  onCoursesLoaded: (courses: UdemyCourse[]) => void;
+  /** The loaded course list, or null when there is none (no cookie yet, or the session expired). */
+  onCoursesLoaded: (courses: UdemyCourse[] | null) => void;
 }
 
 export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
@@ -17,33 +19,6 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
   const [success, setSuccess] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [detectedFrom, setDetectedFrom] = useState<string | null>(null);
-
-  useEffect(() => {
-    // Load cookie from localStorage on mount
-    const storedCookie = localStorage.getItem('udemyCookie');
-    if (storedCookie) {
-      setCookie(storedCookie);
-
-      // If we have stored courses, load them immediately
-      const storedCourses = localStorage.getItem('storedCourses');
-      if (storedCourses) {
-        try {
-          const courses = JSON.parse(storedCourses);
-          onCoursesLoaded(courses);
-          setSuccess(true);
-          // Revalidate in the background
-          fetchCourses(storedCookie, true);
-        } catch (e) {
-          console.error('Failed to parse stored courses:', e);
-        }
-      }
-    } else {
-      // No saved cookie (including after using demo mode): try auto-detection.
-      // This only pre-fills the box; demo mode is cleared once the user saves a real cookie.
-      detectBrowserCookie();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Optional: if the server runs on this machine, try to read the Udemy session
   // straight from an installed browser. Silently does nothing if unavailable.
@@ -83,16 +58,24 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
 
       if (!response.ok) {
         if (response.status === 401) {
-          localStorage.removeItem('udemyCookie');
-          localStorage.removeItem('storedCourses');
-          throw new Error('Invalid cookie. Please provide a valid Udemy cookie.');
+          storageRemove('udemyCookie');
+          storageRemove('storedCourses');
+          // Even in a background check, say so: the cached course list is no longer usable.
+          onCoursesLoaded(null);
+          setSuccess(false);
+          setError(isBackground
+            ? 'Your Udemy session expired. Paste a fresh cookie to load your courses again.'
+            : 'Invalid cookie. Please provide a valid Udemy cookie.');
+          return;
         }
         throw new Error('Failed to fetch courses. Please try again.');
       }
 
       const data = await response.json();
-      localStorage.setItem('storedCourses', JSON.stringify(data.results));
-      onCoursesLoaded(data.results);
+      const results: UdemyCourse[] = Array.isArray(data.results) ? data.results : [];
+      // Caching is a convenience; a full or blocked storage just means no cache.
+      storageSet('storedCourses', JSON.stringify(results));
+      onCoursesLoaded(results);
       if (!isBackground) {
         setSuccess(true);
       }
@@ -112,10 +95,32 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
     }
   };
 
+  // Restore the saved cookie and course list, or try auto-detection. Runs after mount
+  // because storage only exists in the browser (the first render must match the server's).
+  useEffect(() => {
+    const storedCookie = storageGet('udemyCookie');
+    if (!storedCookie) {
+      // No saved cookie (including after using demo mode): try auto-detection.
+      // This only pre-fills the box; demo mode is cleared once the user saves a real cookie.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- shows "detecting" while the request runs; whether to detect depends on browser storage, known only after mount
+      detectBrowserCookie();
+      return;
+    }
+    setCookie(storedCookie);
+    const storedCourses = storageGetJson<unknown>('storedCourses', null);
+    if (Array.isArray(storedCourses)) {
+      // Show the cached list at once, then revalidate in the background.
+      onCoursesLoaded(storedCourses as UdemyCourse[]);
+      setSuccess(true);
+      fetchCourses(storedCookie, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    localStorage.setItem('udemyCookie', cookie);
-    localStorage.removeItem('isDemoMode'); // Clear demo mode when using real cookie
+    storageSet('udemyCookie', cookie);
+    storageRemove('isDemoMode'); // Clear demo mode when using real cookie
     await fetchCourses(cookie);
   };
 
@@ -126,9 +131,9 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
       const response = await fetch('/demo/demoCourses.json');
       if (!response.ok) throw new Error('Failed to load demo courses');
       const data = await response.json();
-      localStorage.setItem('isDemoMode', 'true');
-      localStorage.setItem('storedCourses', JSON.stringify(data.results));
-      localStorage.removeItem('udemyCookie'); // Clear any real cookie
+      storageSet('isDemoMode', 'true');
+      storageSet('storedCourses', JSON.stringify(data.results));
+      storageRemove('udemyCookie'); // Clear any real cookie
       onCoursesLoaded(data.results);
       setSuccess(true);
     } catch (err) {
@@ -301,8 +306,8 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
 
             {/* Error Message */}
             {error && (
-              <div className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 text-red-700 dark:text-red-400 p-4 rounded-lg flex items-start gap-3 slide-in">
-                <ExclamationCircleIcon className="h-6 w-6 flex-shrink-0 mt-0.5" />
+              <div role="alert" className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 text-red-700 dark:text-red-400 p-4 rounded-lg flex items-start gap-3 slide-in">
+                <ExclamationCircleIcon className="h-6 w-6 flex-shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">Error</p>
                   <p className="text-sm">{error}</p>

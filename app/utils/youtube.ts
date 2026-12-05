@@ -306,7 +306,11 @@ export async function fetchPlaylist(playlistId: string): Promise<PlaylistInfo> {
       truncated = true; // Keep what we have rather than failing the whole list.
       break;
     }
-    const more = await res.json();
+    const more = await res.json().catch(() => null);
+    if (!more) {
+      truncated = true;
+      break;
+    }
     add(parseVideos(more));
     token = nextPageToken(more);
   }

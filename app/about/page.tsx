@@ -59,9 +59,11 @@ const envVars = [
     ['ANTHROPIC_API_KEY', 'Server-wide default Claude API key'],
     ['GROQ_API_KEY', 'Server-wide default Groq key'],
     ['GEMINI_API_KEY', 'Server-wide default Gemini key'],
+    ['GEMINI_MODEL', 'Model for Gemini calls (default: gemini-2.5-flash)'],
     ['CLAUDE_MODEL', 'Model for Claude API calls (default: claude-opus-5-5)'],
     ['CLAUDE_CLI_ENABLED', 'Set to false to never use the Claude Code CLI'],
     ['CLAUDE_CLI_PATH', 'Path to the claude binary (default: claude on PATH)'],
+    ['LOCAL_FEATURES', 'Set to false to turn off cookie detection and the Claude Code CLI (the Docker image does)'],
     ['LOG_DIR', 'Folder for server log files (default: logs/)'],
     ['LOG_TO_FILE', 'Set to false to log to the console only'],
 ];

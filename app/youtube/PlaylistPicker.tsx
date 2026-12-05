@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import JSZip from 'jszip';
 import {
@@ -12,7 +12,7 @@ import {
     StopIcon,
     QueueListIcon,
 } from '@heroicons/react/24/outline';
-import { getSettings, generationHeaders } from '../utils/settings';
+import { getSettings, generationBody, generationHeaders } from '../utils/settings';
 import { downloadBlob, safeFileName } from '../utils/youtubeClient';
 import type { YoutubePlaylistResponse } from '../api/youtube/playlist/route';
 import type { YoutubeNotesResponse } from '../api/youtube/notes/route';
@@ -26,19 +26,52 @@ interface RowState {
 
 const PAUSE_BETWEEN_VIDEOS_MS = 1500;
 const RATE_LIMIT_WAIT_MS = 15000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Wait, but stop early (rejecting) when the signal aborts. */
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+        if (signal.aborted) return reject(signal.reason);
+        const timer = setTimeout(() => {
+            signal.removeEventListener('abort', onAbort);
+            resolve();
+        }, ms);
+        const onAbort = () => {
+            clearTimeout(timer);
+            reject(signal.reason);
+        };
+        signal.addEventListener('abort', onAbort, { once: true });
+    });
+}
 
 interface Props {
     playlist: YoutubePlaylistResponse;
     captionsOnly: boolean;
+    /** Told when a run starts and ends, so the page can lock the URL box meanwhile. */
+    onRunningChange?: (running: boolean) => void;
 }
 
-export default function PlaylistPicker({ playlist, captionsOnly }: Props) {
+export default function PlaylistPicker({ playlist, captionsOnly, onRunningChange }: Props) {
     const [selected, setSelected] = useState<Set<string>>(() => new Set(playlist.videos.map((v) => v.videoId)));
     const [rows, setRows] = useState<Record<string, RowState>>({});
     const [running, setRunning] = useState(false);
+    const [stopping, setStopping] = useState(false);
     const [summary, setSummary] = useState<string | null>(null);
-    const cancelRef = useRef(false);
+    // Aborts the current request and any wait when Stop is pressed or the picker goes away.
+    const abortRef = useRef<AbortController | null>(null);
+    const unmountedRef = useRef(false);
+    const onRunningChangeRef = useRef(onRunningChange);
+    useEffect(() => {
+        onRunningChangeRef.current = onRunningChange;
+    }, [onRunningChange]);
+
+    useEffect(() => {
+        unmountedRef.current = false;
+        return () => {
+            unmountedRef.current = true;
+            abortRef.current?.abort();
+            onRunningChangeRef.current?.(false);
+        };
+    }, []);
 
     const padWidth = String(playlist.videos.length).length;
     const allSelected = selected.size === playlist.videos.length;
@@ -56,25 +89,31 @@ export default function PlaylistPicker({ playlist, captionsOnly }: Props) {
 
     const setRow = (id: string, state: RowState) => setRows((prev) => ({ ...prev, [id]: state }));
 
-    async function fetchOne(videoId: string, title: string): Promise<YoutubeNotesResponse> {
+    async function fetchOne(videoId: string, title: string, signal: AbortSignal): Promise<YoutubeNotesResponse> {
         const settings = getSettings();
         for (let attempt = 0; ; attempt++) {
             const response = await fetch('/api/youtube/notes', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...generationHeaders(settings) },
-                body: JSON.stringify({ url: videoId, title }),
+                body: JSON.stringify({ url: videoId, title, ...generationBody(settings) }),
+                signal,
             });
             const data = await response.json().catch(() => ({}));
             if (response.ok) return data as YoutubeNotesResponse;
-            // One retry after a pause if YouTube is rate-limiting.
-            if (response.status === 429 && attempt === 0 && !cancelRef.current) {
+            // One retry after a pause if YouTube is rate-limiting. The pause ends early on Stop.
+            if (response.status === 429 && attempt === 0) {
                 setRow(videoId, { status: 'working', message: 'Rate-limited by YouTube, retrying shortly…' });
-                await sleep(RATE_LIMIT_WAIT_MS);
+                await sleep(RATE_LIMIT_WAIT_MS, signal);
                 continue;
             }
             throw new Error(data.error || `Request failed (${response.status})`);
         }
     }
+
+    const stop = () => {
+        setStopping(true);
+        abortRef.current?.abort();
+    };
 
     const start = async () => {
         const queue = playlist.videos
@@ -82,8 +121,12 @@ export default function PlaylistPicker({ playlist, captionsOnly }: Props) {
             .filter((v) => selected.has(v.videoId));
         if (queue.length === 0) return;
 
-        cancelRef.current = false;
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const { signal } = controller;
         setRunning(true);
+        setStopping(false);
+        onRunningChangeRef.current?.(true);
         setSummary(null);
         setRows(Object.fromEntries(queue.map((v) => [v.videoId, { status: 'pending' as Status }])));
 
@@ -93,13 +136,13 @@ export default function PlaylistPicker({ playlist, captionsOnly }: Props) {
         let fellBack = 0;
         for (let i = 0; i < queue.length; i++) {
             const video = queue[i];
-            if (cancelRef.current) {
+            if (signal.aborted) {
                 setRow(video.videoId, { status: 'cancelled' });
                 continue;
             }
             setRow(video.videoId, { status: 'working' });
             try {
-                const result = await fetchOne(video.videoId, video.title);
+                const result = await fetchOne(video.videoId, video.title, signal);
                 const name = `${String(video.position).padStart(padWidth, '0')}-${safeFileName(result.title, video.videoId)}.md`;
                 zip.file(name, result.content);
                 ok++;
@@ -110,11 +153,18 @@ export default function PlaylistPicker({ playlist, captionsOnly }: Props) {
                     setRow(video.videoId, { status: 'done', message: result.llmProvider ? `Notes by ${result.llmProvider}` : undefined });
                 }
             } catch (error) {
+                if (signal.aborted) {
+                    setRow(video.videoId, { status: 'cancelled' });
+                    continue;
+                }
                 failed++;
                 setRow(video.videoId, { status: 'error', message: error instanceof Error ? error.message : 'Failed' });
             }
-            if (i < queue.length - 1 && !cancelRef.current) await sleep(PAUSE_BETWEEN_VIDEOS_MS);
+            if (i < queue.length - 1) await sleep(PAUSE_BETWEEN_VIDEOS_MS, signal).catch(() => {});
         }
+
+        // The picker was removed mid-run (URL changed or page left): don't pop up a download.
+        if (unmountedRef.current) return;
 
         if (ok > 0) {
             const blob = await zip.generateAsync({ type: 'blob' });
@@ -123,9 +173,12 @@ export default function PlaylistPicker({ playlist, captionsOnly }: Props) {
         const parts = [`${ok} of ${queue.length} video${queue.length === 1 ? '' : 's'} downloaded`];
         if (fellBack) parts.push(`${fellBack} as raw captions because AI notes failed`);
         if (failed) parts.push(`${failed} failed`);
-        if (cancelRef.current) parts.push('stopped early');
+        if (signal.aborted) parts.push('stopped early');
         setSummary(ok > 0 ? `${parts.join(', ')}.` : `Nothing was downloaded: ${parts.slice(1).join(', ') || 'no videos processed'}.`);
+        abortRef.current = null;
         setRunning(false);
+        setStopping(false);
+        onRunningChangeRef.current?.(false);
     };
 
     const actionLabel = captionsOnly
@@ -194,16 +247,17 @@ export default function PlaylistPicker({ playlist, captionsOnly }: Props) {
             <div className="flex flex-wrap items-center gap-3">
                 {running ? (
                     <>
-                        <span className="text-sm text-gray-700 dark:text-gray-300" role="status">
-                            {processedCount} of {Object.keys(rows).length} processed…
+                        <span className="text-sm text-gray-700 dark:text-gray-300" role="status" aria-live="polite">
+                            {stopping ? 'Stopping…' : `${processedCount} of ${Object.keys(rows).length} processed…`}
                         </span>
                         <button
                             type="button"
-                            onClick={() => { cancelRef.current = true; }}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 border-gray-300 dark:border-slate-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700"
+                            onClick={stop}
+                            disabled={stopping}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 border-gray-300 dark:border-slate-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                             <StopIcon className="h-4 w-4" aria-hidden="true" />
-                            Stop
+                            {stopping ? 'Stopping…' : 'Stop'}
                         </button>
                     </>
                 ) : (
@@ -244,17 +298,19 @@ function RowIcon({ status }: { status?: Status }) {
     switch (status) {
         case 'working':
             return (
-                <svg className="animate-spin h-4 w-4 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-label="Working">
+                <svg className="animate-spin h-4 w-4 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" role="img" aria-label="Working">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                 </svg>
             );
         case 'done':
-            return <CheckCircleIcon className="h-4 w-4 text-green-500" aria-label="Done" />;
+            return <CheckCircleIcon className="h-4 w-4 text-green-500" role="img" aria-label="Done" />;
         case 'fallback':
-            return <ExclamationTriangleIcon className="h-4 w-4 text-amber-500" aria-label="Captions only" />;
+            return <ExclamationTriangleIcon className="h-4 w-4 text-amber-500" role="img" aria-label="Captions only" />;
         case 'error':
-            return <ExclamationCircleIcon className="h-4 w-4 text-red-500" aria-label="Failed" />;
+            return <ExclamationCircleIcon className="h-4 w-4 text-red-500" role="img" aria-label="Failed" />;
+        case 'cancelled':
+            return <span className="sr-only">Not processed</span>;
         default:
             return <span className="inline-block w-4" aria-hidden="true" />;
     }
