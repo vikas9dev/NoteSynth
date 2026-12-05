@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import {
     Cog6ToothIcon,
@@ -21,6 +21,7 @@ import {
     NoteSynthSettings
 } from '../utils/settings';
 import AiProviderSettings from '../components/AiProviderSettings';
+import { useDialog } from '../utils/useDialog';
 
 type TabKey = 'download' | 'output' | 'prompt';
 
@@ -30,6 +31,18 @@ export default function SettingsPage() {
     const [errorMessage, setErrorMessage] = useState<string>('');
     const [isLoaded, setIsLoaded] = useState(false);
     const [showSaveModal, setShowSaveModal] = useState(false);
+    const [modalText, setModalText] = useState({ title: 'Settings Saved!', body: 'Your preferences have been saved successfully.' });
+    const modalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const modalRef = useRef<HTMLDivElement>(null);
+    const closeModal = useCallback(() => {
+        if (modalTimer.current) clearTimeout(modalTimer.current);
+        setShowSaveModal(false);
+        setSaveStatus('idle');
+    }, []);
+    useDialog(showSaveModal, closeModal, modalRef);
+    useEffect(() => () => {
+        if (modalTimer.current) clearTimeout(modalTimer.current);
+    }, []);
     const [activeTab, setActiveTab] = useState<TabKey>('download');
 
     // Check if other tabs should be disabled (captions-only mode)
@@ -47,29 +60,27 @@ export default function SettingsPage() {
         const result = saveSettings(settings);
 
         if (result.success) {
-            setSaveStatus('success');
-            setErrorMessage('');
-            setShowSaveModal(true);
-            setTimeout(() => {
-                setSaveStatus('idle');
-                setShowSaveModal(false);
-            }, 3000);
+            showConfirmation('Settings Saved!', 'Your preferences have been saved successfully.');
         } else {
             setSaveStatus('error');
             setErrorMessage(result.error || 'Failed to save settings');
         }
     };
 
-    const handleReset = () => {
-        resetSettings();
-        setSettings(DEFAULT_SETTINGS);
+    const showConfirmation = (title: string, body: string) => {
         setSaveStatus('success');
         setErrorMessage('');
+        setModalText({ title, body });
         setShowSaveModal(true);
-        setTimeout(() => {
-            setSaveStatus('idle');
-            setShowSaveModal(false);
-        }, 3000);
+        if (modalTimer.current) clearTimeout(modalTimer.current);
+        modalTimer.current = setTimeout(closeModal, 3000);
+    };
+
+    const handleReset = () => {
+        if (!window.confirm('Reset mode, output format and prompt to their defaults? Your saved API keys are kept.')) return;
+        setSettings(resetSettings());
+        setActiveTab('download');
+        showConfirmation('Settings Reset', 'Mode, output format and prompt are back to their defaults. Your API keys were kept.');
     };
 
     const handleTabClick = (tab: TabKey) => {
@@ -270,16 +281,16 @@ export default function SettingsPage() {
                                     />
                                     <div className="flex-1">
                                         <div className="flex items-center gap-2">
-                                            <span className="font-semibold text-gray-900 dark:text-white">One file per chapter</span>
+                                            <span className="font-semibold text-gray-900 dark:text-white">One file per lecture</span>
                                             <span className="px-2 py-0.5 text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded">Default</span>
                                         </div>
                                         <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                                            Each chapter/lecture gets its own markdown file, organized in section folders.
+                                            Each lecture gets its own Markdown file, in a numbered folder for each section.
                                         </p>
-                                        <div className="mt-2 text-xs font-mono text-gray-500 dark:text-gray-500 bg-gray-100 dark:bg-slate-800 p-2 rounded">
-                                            📁 Section-01/<br />
-                                            &nbsp;&nbsp;├── 01-chapter.md<br />
-                                            &nbsp;&nbsp;└── 02-chapter.md
+                                        <div className="mt-2 text-xs font-mono text-gray-500 dark:text-gray-500 bg-gray-100 dark:bg-slate-800 p-2 rounded" aria-hidden="true">
+                                            📁 01-introduction/<br />
+                                            &nbsp;&nbsp;├── 01-welcome.md<br />
+                                            &nbsp;&nbsp;└── 02-setup.md
                                         </div>
                                     </div>
                                 </label>
@@ -300,12 +311,12 @@ export default function SettingsPage() {
                                     <div className="flex-1">
                                         <div className="font-semibold text-gray-900 dark:text-white">One file per section</div>
                                         <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                                            All chapters in a section are combined into a single markdown file with a table of contents.
+                                            All lectures in a section are combined into one Markdown file with a table of contents.
                                         </p>
-                                        <div className="mt-2 text-xs font-mono text-gray-500 dark:text-gray-500 bg-gray-100 dark:bg-slate-800 p-2 rounded">
-                                            📁 Course-Notes/<br />
-                                            &nbsp;&nbsp;├── 01_section_name.md<br />
-                                            &nbsp;&nbsp;└── 02_section_name.md
+                                        <div className="mt-2 text-xs font-mono text-gray-500 dark:text-gray-500 bg-gray-100 dark:bg-slate-800 p-2 rounded" aria-hidden="true">
+                                            📁 course-name/<br />
+                                            &nbsp;&nbsp;├── 01_introduction_combined.md<br />
+                                            &nbsp;&nbsp;└── 02_getting-started_combined.md
                                         </div>
                                     </div>
                                 </label>
@@ -325,14 +336,19 @@ export default function SettingsPage() {
                                 Customize the prompt sent to the AI for note generation. The <code className="px-1.5 py-0.5 bg-gray-100 dark:bg-slate-700 rounded text-indigo-600 dark:text-indigo-400">{'{{TRANSCRIPT}}'}</code> placeholder is required and will be replaced with the lecture transcript.
                             </p>
 
+                            <label htmlFor="custom-prompt" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
+                                AI prompt
+                            </label>
                             <div className="relative">
                                 <textarea
+                                    id="custom-prompt"
+                                    aria-describedby="custom-prompt-count"
                                     value={settings.customPrompt}
                                     onChange={(e) => setSettings({ ...settings, customPrompt: e.target.value })}
                                     className="w-full h-80 p-4 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white font-mono text-sm resize-y focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
                                     placeholder="Enter your custom prompt..."
                                 />
-                                <div className="absolute bottom-3 right-3 text-xs text-gray-400">
+                                <div id="custom-prompt-count" className="absolute bottom-3 right-3 text-xs text-gray-400">
                                     {settings.customPrompt.length} / 10,000 characters
                                 </div>
                             </div>
@@ -349,6 +365,7 @@ export default function SettingsPage() {
                 {/* Action Buttons */}
                 <div className="flex flex-col sm:flex-row gap-4">
                     <button
+                        type="button"
                         onClick={handleSave}
                         className="btn-gradient flex-1 flex items-center justify-center gap-2"
                     >
@@ -357,6 +374,7 @@ export default function SettingsPage() {
                     </button>
 
                     <button
+                        type="button"
                         onClick={handleReset}
                         className="flex-1 flex items-center justify-center gap-2 py-3 px-6 rounded-xl border-2 border-gray-200 dark:border-slate-600 text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-50 dark:hover:bg-slate-700 transition-all"
                     >
@@ -379,20 +397,30 @@ export default function SettingsPage() {
                     {/* Backdrop */}
                     <div
                         className="absolute inset-0 bg-black/60"
-                        onClick={() => setShowSaveModal(false)}
+                        onClick={closeModal}
+                        aria-hidden="true"
                     />
                     {/* Modal Content */}
-                    <div className="relative bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-8 max-w-2xl w-full animate-fadeIn border border-gray-200 dark:border-slate-600">
+                    <div
+                        ref={modalRef}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="settings-dialog-title"
+                        aria-describedby="settings-dialog-body"
+                        tabIndex={-1}
+                        className="relative bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-8 max-w-2xl w-full animate-fadeIn border border-gray-200 dark:border-slate-600"
+                    >
                         <div className="flex flex-col items-center text-center">
                             <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/50 flex items-center justify-center mb-4">
-                                <CheckCircleIcon className="h-8 w-8 text-green-600 dark:text-green-400" />
+                                <CheckCircleIcon className="h-8 w-8 text-green-600 dark:text-green-400" aria-hidden="true" />
                             </div>
-                            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Settings Saved!</h3>
-                            <p className="text-gray-600 dark:text-gray-400 text-sm">
-                                Your preferences have been saved successfully.
+                            <h3 id="settings-dialog-title" className="text-xl font-bold text-gray-900 dark:text-white mb-2">{modalText.title}</h3>
+                            <p id="settings-dialog-body" className="text-gray-600 dark:text-gray-400 text-sm">
+                                {modalText.body}
                             </p>
                             <button
-                                onClick={() => setShowSaveModal(false)}
+                                type="button"
+                                onClick={closeModal}
                                 className="mt-4 px-6 py-2 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors"
                             >
                                 Dismiss
