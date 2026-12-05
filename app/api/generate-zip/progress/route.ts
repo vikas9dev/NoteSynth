@@ -1,5 +1,8 @@
 import { Progress } from '../../../types/progress';
 import { getCourseInfo, getLectureInfo } from '../../../utils/udemy';
+import { createLogger } from '../../../utils/logger';
+
+const log = createLogger('generate');
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -15,7 +18,7 @@ export async function GET(request: Request) {
     try {
       customPrompt = decodeURIComponent(escape(atob(encodedPrompt)));
     } catch (e) {
-      console.error('Failed to decode custom prompt:', e);
+      log.warn('Failed to decode custom prompt', { error: e });
     }
   }
 
@@ -23,9 +26,7 @@ export async function GET(request: Request) {
   const downloadContentType = request.headers.get('X-Download-Content-Type');
   const skipAI = downloadContentType === 'captions-only';
 
-  if (skipAI) {
-    console.log('Captions-only mode enabled - skipping AI processing');
-  }
+  log.info('Generation requested', { courseId, lectures: lectureIds?.length ?? 0, mode: skipAI ? 'captions-only' : 'ai-notes' });
 
   if (!courseId || !lectureIds?.length || !headerCookie) {
     return new Response('Missing required parameters', { status: 400 });
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
         new TextEncoder().encode(`data: ${JSON.stringify(progress)}\n\n`)
       );
     } catch (error) {
-      console.error('Error sending progress:', error);
+      log.warn('Error sending progress (client may have disconnected)', { error });
     }
   };
 
@@ -100,7 +101,7 @@ export async function GET(request: Request) {
             chapter: lectureInfo.chapterTitle,
             lecture: lectureInfo.lectureTitle,
             captionStatus: 'done',
-            llmStatus: lectureInfo.llmSuccess ? 'done' : 'error',
+            llmStatus: skipAI ? 'skipped' : lectureInfo.llmSuccess ? 'done' : 'error',
             llmProvider: lectureInfo.llmProvider,
             // Stream the data back to client
             content: lectureInfo.content,
@@ -110,18 +111,20 @@ export async function GET(request: Request) {
           });
 
         } catch (error) {
-          console.error(`Error processing lecture ${lectureId}:`, error);
+          log.error('Failed to process lecture', { courseId, lectureId, error });
           await sendProgress({
             progress: Math.round(((i + 1) / lectureIds.length) * 100),
             status: 'processing',
             message: `Failed to process lecture ${lectureId}`,
             lectureId,
             captionStatus: 'error',
-            llmStatus: 'error',
+            llmStatus: skipAI ? 'skipped' : 'error',
             error: error instanceof Error ? error.message : 'Unknown error'
           });
         }
       }
+
+      log.info('Generation finished', { courseId, lectures: lectureIds.length });
 
       // Send completion status
       await sendProgress({
@@ -131,7 +134,7 @@ export async function GET(request: Request) {
       });
 
     } catch (error) {
-      console.error('Error in background processing:', error);
+      log.error('Generation failed', { courseId, error });
       await sendProgress({
         progress: 0,
         status: 'error',

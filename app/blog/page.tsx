@@ -6,12 +6,20 @@ import { BookOpenIcon, ClockIcon, ArrowRightIcon } from '@heroicons/react/24/out
 // Blog metadata - in a real app this would come from a CMS or file system
 const blogs = [
     {
+        slug: 'automatic-cookie-detection',
+        title: 'No More Copy-Pasting: Automatic Cookie Detection',
+        description: 'Running NoteSynth on your own computer? It can now find your Udemy login in Chrome, Brave, Edge or Firefox and fill in the cookie for you. Here is how it works and how it keeps your data safe.',
+        readTime: '5 min',
+        date: 'December 2026',
+        featured: true,
+    },
+    {
         slug: 'history-and-progress',
         title: 'Real-Time Progress & Generation History',
         description: 'Watch your notes being generated in real-time with our new progress table. Plus, track all your past sessions in the dedicated History page.',
         readTime: '3 min',
         date: 'February 2026',
-        featured: true,
+        featured: false,
     },
     {
         slug: 'new-features-customization',

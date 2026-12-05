@@ -1,4 +1,7 @@
 import pLimit from 'p-limit';
+import { createLogger } from './logger';
+
+const log = createLogger('llm');
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -175,7 +178,7 @@ export async function generateStructuredNotes(
       try {
         const text = await callProviderWithRateLimit(provider, prompt, { gemini: GEMINI_API_KEY, groq: GROQ_API_KEY });
         if (text) {
-          console.log(`✓ Generated notes using ${provider.toUpperCase()}`);
+          log.info('Generated notes', { provider });
           return { content: text, llmSuccess: true, provider };
         }
         throw new Error('No content generated');
@@ -183,23 +186,23 @@ export async function generateStructuredNotes(
         const errorMessage = error instanceof Error ? error.message : String(error);
         if (errorMessage === '429' || errorMessage.includes('Too Many Requests')) {
           if (retryCount < maxRetries) {
-            console.warn(`${provider.toUpperCase()} rate limited. Retrying in ${backoffMs}ms... (Attempt ${retryCount + 1}/${maxRetries})`);
+            log.warn('Rate limited, retrying', { provider, backoffMs, attempt: retryCount + 1, maxRetries });
             await sleep(backoffMs);
             retryCount++;
             backoffMs *= 1.5; // Gentler backoff
             continue;
           }
-          console.error(`${provider.toUpperCase()} failed after ${maxRetries} retries. Trying next provider if available...`);
+          log.error('Provider failed after retries, trying next', { provider, maxRetries });
           break; // Move to next provider
         }
 
-        console.error(`Error with ${provider}:`, error);
+        log.error('Provider error', { provider, error });
         break; // Non-rate-limit error, move to next provider
       }
     }
   }
   // All providers failed - return raw transcript as fallback but mark as failure
-  console.warn('All LLM providers failed. Returning raw transcript as fallback.');
+  log.warn('All LLM providers failed, returning raw transcript');
   return { content: `# ${lectureTitle}\n\n${vttContent}`, llmSuccess: false };
 }
 

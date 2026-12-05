@@ -36,4 +36,5 @@ export interface GenerationSession {
   status: 'in-progress' | 'completed' | 'error';
   expanded: boolean;
   downloadedFilename?: string;  // The ZIP filename that was downloaded
+  captionsOnly?: boolean;  // true when the run skipped AI (captions-only mode)
 }

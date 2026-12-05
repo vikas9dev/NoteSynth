@@ -27,7 +27,7 @@ export default function SettingsPage() {
     const [settings, setSettings] = useState<NoteSynthSettings>({
         customPrompt: DEFAULT_PROMPT,
         outputFormat: 'file-per-chapter',
-        downloadContentType: 'ai-notes',
+        downloadContentType: 'captions-only',
     });
     const [saveStatus, setSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
     const [errorMessage, setErrorMessage] = useState<string>('');
@@ -67,7 +67,7 @@ export default function SettingsPage() {
         setSettings({
             customPrompt: DEFAULT_PROMPT,
             outputFormat: 'file-per-chapter',
-            downloadContentType: 'ai-notes',
+            downloadContentType: 'captions-only',
         });
         setSaveStatus('success');
         setErrorMessage('');
@@ -206,10 +206,7 @@ export default function SettingsPage() {
                                         className="mt-1 w-4 h-4 text-indigo-600 focus:ring-indigo-500"
                                     />
                                     <div className="flex-1">
-                                        <div className="flex items-center gap-2">
-                                            <span className="font-semibold text-gray-900 dark:text-white">AI Transformed Notes</span>
-                                            <span className="px-2 py-0.5 text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded">Default</span>
-                                        </div>
+                                        <div className="font-semibold text-gray-900 dark:text-white">AI Transformed Notes</div>
                                         <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                                             Lecture captions are processed by AI to generate well-structured, readable notes.
                                         </p>
@@ -230,7 +227,10 @@ export default function SettingsPage() {
                                         className="mt-1 w-4 h-4 text-indigo-600 focus:ring-indigo-500"
                                     />
                                     <div className="flex-1">
-                                        <div className="font-semibold text-gray-900 dark:text-white">Captions Only</div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-semibold text-gray-900 dark:text-white">Captions Only</span>
+                                            <span className="px-2 py-0.5 text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded">Default</span>
+                                        </div>
                                         <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                                             Download raw lecture captions without AI processing. Faster and doesn&apos;t use AI credits.
                                         </p>

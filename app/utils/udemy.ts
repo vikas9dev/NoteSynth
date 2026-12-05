@@ -1,4 +1,7 @@
 import { generateStructuredNotes } from './llmService';
+import { createLogger, redactUrl } from './logger';
+
+const log = createLogger('udemy');
 
 export interface LectureInfo {
   chapterTitle: string;
@@ -68,7 +71,7 @@ export async function getCourseInfo(courseId: string, cookie: string): Promise<C
       chapters
     };
   } catch (error) {
-    console.error(`Error fetching course info for ${courseId}:`, error);
+    log.error('Failed to fetch course info', { courseId, error });
     return null;
   }
 }
@@ -119,7 +122,7 @@ export async function getLectureInfo(
     );
 
     if (!response.ok) {
-      throw new Error(`Failed to fetch lecture captions: ${response.statusText}`);
+      throw new Error(`Failed to fetch lecture captions: ${response.status} ${response.statusText}`);
     }
 
     const data = await response.json();
@@ -136,10 +139,10 @@ export async function getLectureInfo(
       );
 
       if (englishCaption?.url) {
-        console.log(`Fetching captions from: ${englishCaption.url}`);
+        log.info('Fetching captions', { lectureId, url: redactUrl(englishCaption.url) });
         const captionResponse = await fetch(englishCaption.url);
         if (!captionResponse.ok) {
-          throw new Error(`Failed to fetch caption file: ${captionResponse.statusText}`);
+          throw new Error(`Failed to fetch caption file: ${captionResponse.status} ${captionResponse.statusText}`);
         }
         const vttContent = await captionResponse.text();
 
@@ -151,7 +154,6 @@ export async function getLectureInfo(
           content = `## ${lectureInfo.title}\n\n${markdownContent}`;
           llmSuccess = true;
           llmProvider = 'none';
-          console.log(`Skipping AI for lecture ${lectureId} - returning raw captions`);
         } else {
           // Generate structured notes using AI
           const result = await generateStructuredNotes(markdownContent, lectureInfo.title, customPrompt);
@@ -160,7 +162,7 @@ export async function getLectureInfo(
           llmProvider = result.provider;
         }
       } else {
-        console.log('No valid English captions found:', data.asset.captions);
+        log.warn('No English captions found', { lectureId, locales: data.asset.captions.map((c: { locale_id?: string }) => c.locale_id) });
       }
     }
 
@@ -178,7 +180,7 @@ export async function getLectureInfo(
       llmProvider
     };
   } catch (error) {
-    console.error(`Error fetching lecture info for ${lectureId}:`, error);
+    log.error('Failed to fetch lecture', { courseId, lectureId, error });
     return null;
   }
 }
