@@ -47,7 +47,7 @@ The full list is at [hub.docker.com/r/vikas9dev/notesynth/tags](https://hub.dock
 
 ## License
 
-The repository doesn't include a license file yet. See the [GitHub repository](https://github.com/vikas9dev/NoteSynth) for current terms.
+NoteSynth is released under the [MIT License](https://github.com/vikas9dev/NoteSynth/blob/main/LICENSE).
 
 ---
 

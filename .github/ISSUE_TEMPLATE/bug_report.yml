@@ -1,0 +1,55 @@
+name: Bug report
+description: Something doesn't work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Never paste your Udemy cookie or API keys** into an issue.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where are you running NoteSynth?
+      options: [Live site (Netlify), Docker, Locally (npm run dev / npm start)]
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source
+      options: [Udemy, YouTube video, YouTube playlist, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options: [Captions (default), AI notes – Claude Code CLI, AI notes – Claude API, AI notes – Groq, AI notes – Gemini]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the exact error message shown in the app, and the video or playlist link if it's public.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Paste …
+        3. Click …
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Docker image tag, or the commit / release you run.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server log lines (optional)
+      description: From `logs/notesynth-YYYY-MM-DD.log`. Cookies and keys are never logged, but please double-check.
+      render: text

@@ -1,6 +1,13 @@
 # NoteSynth
 
-Download captions from **Udemy courses** and **YouTube videos** as clean, organized Markdown files. No API key needed.
+[![Live site](https://img.shields.io/badge/live-site-6366f1)](https://clever-liger-2e7c60.netlify.app/)
+[![Docker pulls](https://img.shields.io/docker/pulls/vikas9dev/notesynth)](https://hub.docker.com/r/vikas9dev/notesynth)
+[![Release](https://img.shields.io/github/v/release/vikas9dev/NoteSynth)](https://github.com/vikas9dev/NoteSynth/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/vikas9dev/NoteSynth/blob/main/LICENSE)
+
+Download captions from **Udemy courses** and **YouTube videos and playlists** as clean, organized Markdown files. No API key needed.
+
+**Quick start:** `docker run -p 3000:3000 vikas9dev/notesynth`, then open http://localhost:3000. Or try the [live site](https://clever-liger-2e7c60.netlify.app/).
 
 NoteSynth has two modes:
 
@@ -198,3 +205,15 @@ See NoteSynth in action! This repository was created using NoteSynth to generate
 npm run lint
 npm run build
 ```
+
+---
+
+## 🤝 Contributing
+
+Bug reports, ideas and pull requests are welcome — see [CONTRIBUTING.md](https://github.com/vikas9dev/NoteSynth/blob/main/CONTRIBUTING.md). Please report security problems privately ([SECURITY.md](https://github.com/vikas9dev/NoteSynth/blob/main/SECURITY.md)).
+
+If NoteSynth saves you time, a ⭐ on [GitHub](https://github.com/vikas9dev/NoteSynth) helps others find it.
+
+## 📄 License
+
+[MIT](https://github.com/vikas9dev/NoteSynth/blob/main/LICENSE)
