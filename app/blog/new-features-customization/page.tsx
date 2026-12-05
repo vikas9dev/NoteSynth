@@ -145,7 +145,7 @@ export default function NewFeaturesCustomization() {
                     </div>
                     <BlogFigure
                         src="/img/settings-output-format.png"
-                        alt="NoteSynth Settings page, Output Format tab, with 'One file per chapter' selected as the default and 'One file per section' as the alternative, each showing an example folder layout"
+                        alt="NoteSynth Settings page, Output Format tab, with 'One file per lecture' selected as the default and 'One file per section' as the alternative, each showing an example folder layout"
                         width={921}
                         height={853}
                         caption="Choose the output format in Settings → Output Format."

@@ -139,7 +139,7 @@ Good to know:
 - ▶️ **YouTube Videos and Playlists**: Paste a video link for one file, or a playlist link to pick videos and get one ZIP
 - 🍪 **Automatic Cookie Detection**: On local runs, your Udemy login is found in your browser and filled in for you
 - 🤖 **Optional AI Notes**: Claude (auto-detected Claude Code CLI, or an API key), Groq or Gemini, with your own custom prompt
-- 📚 **Organized Output**: ZIP files structured by chapters and lecture indices; choose **Chapter-based** or **Section-based** files
+- 📚 **Organized Output**: ZIP files structured by chapters and lecture indices; choose **one file per lecture** or **one file per section**
 - 📦 **One-Click Export**: Batch download entire chapters as a single ZIP
 - 📊 **Real-Time Progress**: Lecture-by-lecture status, with the reason shown when something fails
 - 📜 **Generation History**: Track all your past sessions in the History page, with download filenames
@@ -148,7 +148,7 @@ Good to know:
 
 | Output format | Generation history |
 |:---:|:---:|
-| <img src="https://raw.githubusercontent.com/vikas9dev/NoteSynth/main/public/img/settings-output-format.png" alt="Settings, Output Format tab: one file per chapter (default) or one file per section" width="400"> | <img src="https://raw.githubusercontent.com/vikas9dev/NoteSynth/main/public/img/generation-history.png" alt="Generation History page listing past sessions with lecture counts and ZIP filenames" width="400"> |
+| <img src="https://raw.githubusercontent.com/vikas9dev/NoteSynth/main/public/img/settings-output-format.png" alt="Settings, Output Format tab: one file per lecture (default) or one file per section" width="400"> | <img src="https://raw.githubusercontent.com/vikas9dev/NoteSynth/main/public/img/generation-history.png" alt="Generation History page listing past sessions with lecture counts and ZIP filenames" width="400"> |
 
 ---
 
@@ -162,9 +162,11 @@ Everything can be done from the app. These environment variables are only for se
 | `ANTHROPIC_API_KEY` | AI Notes | Server-wide default Claude API key (a key in Settings takes precedence) |
 | `GROQ_API_KEY` | AI Notes | Server-wide default Groq key |
 | `GEMINI_API_KEY` | AI Notes | Server-wide default Gemini key |
+| `GEMINI_MODEL` | AI Notes | Model for Gemini calls (default: `gemini-2.5-flash`) |
 | `CLAUDE_MODEL` | AI Notes | Model for Claude API calls (default: `claude-opus-5-5`) |
 | `CLAUDE_CLI_ENABLED` | AI Notes | Set to `false` to never use the Claude Code CLI |
 | `CLAUDE_CLI_PATH` | AI Notes | Path to the `claude` binary (default: `claude` on `PATH`) |
+| `LOCAL_FEATURES` | Both | Set to `false` to turn off cookie detection and the Claude Code CLI (the Docker image does) |
 | `LOG_DIR` | Both | Folder for server log files (default: `logs/`) |
 | `LOG_TO_FILE` | Both | Set to `false` to log to the console only |
 

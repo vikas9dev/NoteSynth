@@ -167,7 +167,7 @@ export default function WhatIsNoteSynth() {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <span className="text-indigo-500">📑</span>
-                                    <span>Single File or Chapter-based</span>
+                                    <span>One File per Lecture or per Section</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <span className="text-indigo-500">🔒</span>
