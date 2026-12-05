@@ -36,20 +36,16 @@ export default function Footer() {
             >
               About
             </Link>
-            <a
-              href="#"
+            <Link
+              href="/about#privacy"
               className="text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200"
             >
               Privacy
-            </a>
+            </Link>
             <a
-              href="#"
-              className="text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200"
-            >
-              Terms
-            </a>
-            <a
-              href="#"
+              href="https://github.com/vikas9dev/NoteSynth#readme"
+              target="_blank"
+              rel="noopener noreferrer"
               className="text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200"
             >
               Docs
