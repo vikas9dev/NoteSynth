@@ -8,8 +8,8 @@ const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: 'NoteSynth - Transform Courses into Beautiful Notes',
-  description: 'Generate AI-powered markdown notes from Udemy courses. Transform lecture transcripts into structured, readable notes with Google Gemini and Groq.',
-  keywords: ['Udemy', 'notes', 'AI', 'markdown', 'course notes', 'learning'],
+  description: 'Download Udemy course captions as organized Markdown files, and optionally turn them into structured study notes with Claude, Groq or Gemini.',
+  keywords: ['Udemy', 'captions', 'notes', 'AI', 'Claude', 'markdown', 'course notes', 'learning'],
 };
 
 export default function RootLayout({

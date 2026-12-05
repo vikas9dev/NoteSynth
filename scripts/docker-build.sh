@@ -84,5 +84,6 @@ fi
 
 # Show usage
 echo -e "\n${YELLOW}📋 To run the container:${NC}"
-echo -e "   docker run -p 3000:3000 -e GEMINI_API_KEY=your_key ${IMAGE_NAME}:${VERSION}"
+echo -e "   docker run -p 3000:3000 ${IMAGE_NAME}:${VERSION}"
+echo -e "   (AI-notes keys are entered in the app under Settings; no config file needed)"
 

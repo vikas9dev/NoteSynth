@@ -9,10 +9,10 @@ This document contains the content you need to add to your Docker Hub repository
 **Short Description (for the main description field - max 100 characters):**
 
 ```
-Generate AI-powered markdown notes from Udemy course captions using Gemini API
+Download Udemy course captions as Markdown, with optional AI notes via Claude, Groq or Gemini
 ```
 
-**Character count: 80 characters** ✅
+**Character count: 93 characters** ✅
 
 ---
 
@@ -30,33 +30,41 @@ Generate AI-powered markdown notes from Udemy course captions using Gemini API
 ```markdown
 # NoteSynth
 
-Generate AI-powered markdown notes from Udemy course captions using Google's Gemini API. Transform lecture transcripts into well-structured, readable notes organized by chapters and lectures.
+Download Udemy course captions as clean Markdown files, organized by chapters and lectures in one ZIP. Optionally turn them into AI-generated study notes with Claude, Groq or Gemini.
 
 ## 🚀 Quick Start
 
 ```bash
-docker run -p 3000:3000 -e GEMINI_API_KEY=your_api_key_here vikas9dev/notesynth
+docker run -p 3000:3000 vikas9dev/notesynth
 ```
 
-Then open [http://localhost:3000](http://localhost:3000) in your browser.
+Then open [http://localhost:3000](http://localhost:3000) in your browser. No API key or config file is needed.
 
 ## 📋 Prerequisites
 
-- **Gemini API Key**: Get a free API key from [Google AI Studio](https://aistudio.google.com/apikey)
-- **Udemy Account**: You'll need to be enrolled in Udemy courses to generate notes
+- **Udemy Account**: You'll need to be enrolled in the Udemy courses you want to download
+- **For AI notes (optional)**: a Claude, Groq or Gemini API key, entered in the app's **Settings** page
+
+## 🔑 AI Keys
+
+Open **Settings → Download Content → AI Transformed Notes** and paste a key:
+
+- **Claude** (default): [Claude Console](https://platform.claude.com/settings/keys)
+- **Groq**: [Groq Console](https://console.groq.com/keys)
+- **Gemini**: [Google AI Studio](https://aistudio.google.com/apikey)
+
+Keys are saved in your browser and sent to your NoteSynth container only when generating notes. They are never logged.
 
 ## 🔧 Environment Variables
 
-### Required
-
-| Variable | Description |
-|----------|-------------|
-| `GEMINI_API_KEY` | Your Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). This is required for AI-powered note generation. |
-
-### Optional
+All optional. Use the key variables only if you want server-wide default keys for everyone using the container.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
+| `ANTHROPIC_API_KEY` | Server-wide Claude API key | — |
+| `GROQ_API_KEY` | Server-wide Groq API key | — |
+| `GEMINI_API_KEY` | Server-wide Gemini API key | — |
+| `CLAUDE_MODEL` | Model for Claude API calls | `claude-opus-5-5` |
 | `PORT` | Port to run the application on | `3000` |
 | `NODE_ENV` | Environment mode | `production` |
 
@@ -65,19 +73,7 @@ Then open [http://localhost:3000](http://localhost:3000) in your browser.
 ### Basic Run
 
 ```bash
-docker run -p 3000:3000 -e GEMINI_API_KEY=AIzaSy... vikas9dev/notesynth
-```
-
-### Using Environment File
-
-Create a `.env` file:
-```env
-GEMINI_API_KEY=your_api_key_here
-```
-
-Then run:
-```bash
-docker run -p 3000:3000 --env-file .env vikas9dev/notesynth
+docker run -p 3000:3000 vikas9dev/notesynth
 ```
 
 ### Using Docker Compose
@@ -89,8 +85,6 @@ services:
     image: vikas9dev/notesynth
     ports:
       - "3000:3000"
-    environment:
-      - GEMINI_API_KEY=your_api_key_here
 ```
 
 Run with:
@@ -101,7 +95,7 @@ docker-compose up
 ### Run in Background (Detached Mode)
 
 ```bash
-docker run -d -p 3000:3000 -e GEMINI_API_KEY=your_api_key_here --name notesynth-app vikas9dev/notesynth
+docker run -d -p 3000:3000 --name notesynth-app vikas9dev/notesynth
 ```
 
 View logs:
@@ -130,14 +124,15 @@ docker rm notesynth-app
    - Click "Save & Load Courses" to fetch your courses
    - Select a course from the grid
    - Click "Select Lectures" to go to the curriculum page
-   - Select the chapters/lectures you want notes for
-   - Click "Generate Notes" to start the process
-   - Monitor the progress in the modal
+   - Select the chapters/lectures you want
+   - Click "Download Captions" (or "Generate Notes" when AI notes are enabled in Settings)
+   - Monitor the progress panel
    - The ZIP file will download automatically when complete
 
 ## ✨ Features
 
-- 🤖 **AI-Powered**: Uses Google's Gemini API to transform captions into well-structured notes
+- 📝 **Captions by Default**: Raw captions as Markdown, no API key needed
+- 🤖 **Optional AI Notes**: Claude, Groq or Gemini turn captions into well-structured notes, with keys entered in Settings
 - 📚 **Organized Output**: Notes are organized by chapters and lectures in a ZIP file
 - 🎨 **Clean Markdown**: Generates clean, readable markdown with proper formatting
 - 🔍 **Smart Formatting**: Automatically detects and styles tips, warnings, examples, and notes
@@ -163,9 +158,9 @@ This is a real-world example of how NoteSynth can transform Udemy course caption
 
 ## 📝 Notes
 
-- The application requires a valid Gemini API key to function
+- Caption downloads need no API key; AI notes need a Claude, Groq or Gemini key entered in Settings
 - You must be enrolled in Udemy courses to generate notes
-- The cookie is stored locally in your browser and never sent to external servers
+- The cookie and API keys are stored in your browser and sent only to your NoteSynth container, which uses them to talk to Udemy and the AI provider
 - For best performance when downloading multiple lectures, run locally or use Docker
 
 ## 🐛 Troubleshooting
@@ -177,17 +172,15 @@ Check logs:
 docker logs notesynth-app
 ```
 
-Common issue: Missing `GEMINI_API_KEY`
-Solution: Ensure you pass the environment variable:
-```bash
-docker run -p 3000:3000 -e GEMINI_API_KEY=your_key vikas9dev/notesynth
-```
+### AI notes fall back to raw captions
+
+No AI provider is available. Add a Claude, Groq or Gemini key in **Settings → Download Content → AI Transformed Notes**. The progress table shows the exact reason (for example, "Claude API key is invalid").
 
 ### Port already in use
 
 Use a different port:
 ```bash
-docker run -p 3001:3000 -e GEMINI_API_KEY=your_key vikas9dev/notesynth
+docker run -p 3001:3000 vikas9dev/notesynth
 ```
 
 ## 📄 License

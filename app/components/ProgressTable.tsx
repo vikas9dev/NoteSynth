@@ -158,8 +158,13 @@ export default function ProgressTable({ session, onToggle, onDelete, isActive = 
                                     <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-[200px] truncate">
                                         {lecture.chapter || '—'}
                                     </td>
-                                    <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-[200px] truncate">
-                                        {lecture.lecture || '—'}
+                                    <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-[200px]">
+                                        <div className="truncate">{lecture.lecture || '—'}</div>
+                                        {lecture.error && (
+                                            <div className="text-xs text-red-600 dark:text-red-400 truncate" title={lecture.error}>
+                                                {lecture.error}
+                                            </div>
+                                        )}
                                     </td>
                                     <td className="px-4 py-3 text-center">
                                         <StatusIcon status={lecture.captionStatus} />

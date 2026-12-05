@@ -6,12 +6,20 @@ import { BookOpenIcon, ClockIcon, ArrowRightIcon } from '@heroicons/react/24/out
 // Blog metadata - in a real app this would come from a CMS or file system
 const blogs = [
     {
+        slug: 'claude-integration',
+        title: 'AI Notes with Claude: Claude Code CLI or API Key',
+        description: 'Claude is now the default AI for notes. Already use Claude Code? NoteSynth detects it automatically, no key needed. Otherwise paste a Claude API key in Settings. Here is how both work and which to pick.',
+        readTime: '6 min',
+        date: 'December 2026',
+        featured: true,
+    },
+    {
         slug: 'automatic-cookie-detection',
         title: 'No More Copy-Pasting: Automatic Cookie Detection',
         description: 'Running NoteSynth on your own computer? It can now find your Udemy login in Chrome, Brave, Edge or Firefox and fill in the cookie for you. Here is how it works and how it keeps your data safe.',
         readTime: '5 min',
         date: 'December 2026',
-        featured: true,
+        featured: false,
     },
     {
         slug: 'history-and-progress',
@@ -32,7 +40,7 @@ const blogs = [
     {
         slug: 'what-is-notesynth',
         title: 'Transform Your Udemy Course Videos into Beautiful Study Notes with NoteSynth',
-        description: 'Discover how NoteSynth automatically converts your Udemy course videos into well-structured, beautiful Markdown notes you can review anytime.',
+        description: 'Discover how NoteSynth downloads your Udemy course captions as Markdown, and can optionally turn them into well-structured study notes with AI.',
         readTime: '5 min',
         date: 'February 2026',
         featured: false,

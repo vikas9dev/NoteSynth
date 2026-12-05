@@ -1,6 +1,8 @@
 import { Progress } from '../../../types/progress';
 import { getCourseInfo, getLectureInfo } from '../../../utils/udemy';
 import { createLogger } from '../../../utils/logger';
+import { isLocalRequest } from '../../../utils/localRequest';
+import type { AiOptions } from '../../../utils/llmService';
 
 const log = createLogger('generate');
 
@@ -26,7 +28,22 @@ export async function GET(request: Request) {
   const downloadContentType = request.headers.get('X-Download-Content-Type');
   const skipAI = downloadContentType === 'captions-only';
 
-  log.info('Generation requested', { courseId, lectures: lectureIds?.length ?? 0, mode: skipAI ? 'captions-only' : 'ai-notes' });
+  // AI provider settings. The Claude Code CLI acts with this machine's Claude login,
+  // so it is only offered to requests made from this machine.
+  const aiOptions: AiOptions = {
+    provider: request.headers.get('X-AI-Provider') === 'groq-gemini' ? 'groq-gemini' : 'claude',
+    allowClaudeCli: isLocalRequest(request),
+    anthropicApiKey: request.headers.get('X-Anthropic-Api-Key')?.trim() || undefined,
+    groqApiKey: request.headers.get('X-Groq-Api-Key')?.trim() || undefined,
+    geminiApiKey: request.headers.get('X-Gemini-Api-Key')?.trim() || undefined,
+  };
+
+  log.info('Generation requested', {
+    courseId,
+    lectures: lectureIds?.length ?? 0,
+    mode: skipAI ? 'captions-only' : 'ai-notes',
+    ...(skipAI ? {} : { provider: aiOptions.provider, claudeCliAllowed: aiOptions.allowClaudeCli, browserKeys: { claude: Boolean(aiOptions.anthropicApiKey), groq: Boolean(aiOptions.groqApiKey), gemini: Boolean(aiOptions.geminiApiKey) } }),
+  });
 
   if (!courseId || !lectureIds?.length || !headerCookie) {
     return new Response('Missing required parameters', { status: 400 });
@@ -86,7 +103,7 @@ export async function GET(request: Request) {
           });
 
           // Get lecture info (this fetches captions and optionally calls LLM)
-          const lectureInfo = await getLectureInfo(courseId, lectureId, headerCookie, courseInfo, customPrompt, skipAI);
+          const lectureInfo = await getLectureInfo(courseId, lectureId, headerCookie, courseInfo, customPrompt, skipAI, aiOptions);
           if (!lectureInfo) {
             throw new Error(`Failed to process lecture ${lectureId}`);
           }
@@ -101,8 +118,10 @@ export async function GET(request: Request) {
             chapter: lectureInfo.chapterTitle,
             lecture: lectureInfo.lectureTitle,
             captionStatus: 'done',
-            llmStatus: skipAI ? 'skipped' : lectureInfo.llmSuccess ? 'done' : 'error',
+            // Nothing to send to the AI when the lecture has no captions.
+            llmStatus: skipAI || !lectureInfo.captionsFound ? 'skipped' : lectureInfo.llmSuccess ? 'done' : 'error',
             llmProvider: lectureInfo.llmProvider,
+            error: lectureInfo.llmSuccess ? undefined : lectureInfo.llmError,
             // Stream the data back to client
             content: lectureInfo.content,
             chapterTitle: lectureInfo.chapterTitle,

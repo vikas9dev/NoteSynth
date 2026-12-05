@@ -221,6 +221,8 @@ Gemini requires API-KEY. How to store that in the project? First let us discuss 
 
 ### 📦 Storing the Gemini API Key Securely
 
+> **⚠️ Outdated (historical design note).** NoteSynth no longer requires a `.env.local` file or a Gemini key. Caption downloads need no key; for AI notes, the Claude Code CLI is detected automatically, or users paste a Claude, Groq or Gemini key in **Settings**, saved in their browser. Server-side environment variables remain optional. See the README for current setup.
+
 For any server‐side secret like your Gemini `API_KEY`, you should **never** commit it to source. Instead, use Next.js's built‐in environment‐variable mechanism:
 
 1. **.env.local**

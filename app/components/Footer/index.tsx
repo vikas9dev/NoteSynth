@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { HeartIcon } from '@heroicons/react/24/solid';
 import { CodeBracketIcon } from '@heroicons/react/24/outline';
 
@@ -14,7 +15,7 @@ export default function Footer() {
           <div className="flex flex-col items-center md:items-start gap-2">
             <h3 className="text-lg font-bold gradient-text">NoteSynth</h3>
             <p className="text-sm text-gray-600 dark:text-gray-400 text-center md:text-left">
-              Transform your courses into beautiful notes
+              Udemy captions as Markdown, with optional AI notes
             </p>
           </div>
 
@@ -29,6 +30,12 @@ export default function Footer() {
               <CodeBracketIcon className="h-4 w-4 group-hover:scale-110 transition-transform duration-200" />
               <span>GitHub</span>
             </a>
+            <Link
+              href="/about"
+              className="text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200"
+            >
+              About
+            </Link>
             <a
               href="#"
               className="text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200"

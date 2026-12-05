@@ -1,5 +1,6 @@
 import pLimit from 'p-limit';
 import { createLogger } from './logger';
+import { detectClaudeCli, describeClaudeApiError, generateWithClaudeApi, generateWithClaudeCli, hasServerAnthropicKey } from './claudeProvider';
 
 const log = createLogger('llm');
 
@@ -138,20 +139,70 @@ export interface GenerateNotesResult {
   content: string;
   llmSuccess: boolean;
   provider?: string;
+  /** Why AI generation failed (when llmSuccess is false). Safe to show to the user. */
+  error?: string;
+}
+
+export type AiProviderPreference = 'claude' | 'groq-gemini';
+
+export interface AiOptions {
+  /** Which provider family to try first. Defaults to Claude. */
+  provider?: AiProviderPreference;
+  /** Whether the Claude Code CLI may be used (only for requests from this machine). */
+  allowClaudeCli?: boolean;
+  /** API keys entered by the user in Settings; each falls back to the server's env var. */
+  anthropicApiKey?: string;
+  groqApiKey?: string;
+  geminiApiKey?: string;
+}
+
+type ProviderName = 'claude-cli' | 'claude-api' | 'groq' | 'gemini';
+
+async function buildProviderList(options: AiOptions): Promise<ProviderName[]> {
+  const claude: ProviderName[] = [];
+  if (options.allowClaudeCli && (await detectClaudeCli()).available) claude.push('claude-cli');
+  if (options.anthropicApiKey || hasServerAnthropicKey()) claude.push('claude-api');
+
+  const others: ProviderName[] = [];
+  if (options.groqApiKey || process.env.GROQ_API_KEY) others.push('groq');
+  if (options.geminiApiKey || process.env.GEMINI_API_KEY) others.push('gemini');
+
+  return options.provider === 'groq-gemini' ? [...others, ...claude] : [...claude, ...others];
+}
+
+async function callGroqOrGemini(provider: 'groq' | 'gemini', prompt: string, options: AiOptions): Promise<string> {
+  const keys = {
+    gemini: options.geminiApiKey || process.env.GEMINI_API_KEY,
+    groq: options.groqApiKey || process.env.GROQ_API_KEY,
+  };
+  const maxRetries = 3;
+  let backoffMs = 4000;
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const text = await callProviderWithRateLimit(provider, prompt, keys);
+      if (!text) throw new Error('No content generated');
+      return text;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const rateLimited = message === '429' || message.includes('Too Many Requests');
+      if (rateLimited && attempt < maxRetries) {
+        log.warn('Rate limited, retrying', { provider, backoffMs, attempt: attempt + 1, maxRetries });
+        await sleep(backoffMs);
+        backoffMs *= 1.5;
+        continue;
+      }
+      throw rateLimited ? new Error(`${provider} rate limit reached`) : error;
+    }
+  }
 }
 
 export async function generateStructuredNotes(
   vttContent: string,
   lectureTitle: string,
-  customPrompt?: string
+  customPrompt?: string,
+  options: AiOptions = {}
 ): Promise<GenerateNotesResult> {
-  const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-  const GROQ_API_KEY = process.env.GROQ_API_KEY;
-
-  if (!GEMINI_API_KEY && !GROQ_API_KEY) {
-    throw new Error('Neither GEMINI_API_KEY nor GROQ_API_KEY environment variable is set');
-  }
-
   let prompt: string;
   if (customPrompt) {
     prompt = customPrompt.replace('{{TRANSCRIPT}}', vttContent);
@@ -164,46 +215,42 @@ export async function generateStructuredNotes(
     prompt = promptTemplate.replace('{{TRANSCRIPT}}', vttContent);
   }
 
-  // Strategy: Try Groq first (faster), fall back to Gemini
-  const providersToTry: ('groq' | 'gemini')[] = [];
-  if (GROQ_API_KEY) providersToTry.push('groq');
-  if (GEMINI_API_KEY) providersToTry.push('gemini');
+  const fallback = (error: string): GenerateNotesResult => ({
+    content: `# ${lectureTitle}\n\n${vttContent}`,
+    llmSuccess: false,
+    error,
+  });
 
-  for (const provider of providersToTry) {
-    const maxRetries = 3; // Reduced retries since we have better rate limiting
-    let retryCount = 0;
-    let backoffMs = 4000; // Reduced base backoff
+  const providers = await buildProviderList(options);
+  if (providers.length === 0) {
+    log.warn('No AI provider available, returning raw transcript');
+    return fallback('No AI provider available: install the Claude Code CLI or add an API key in Settings');
+  }
 
-    while (retryCount <= maxRetries) {
-      try {
-        const text = await callProviderWithRateLimit(provider, prompt, { gemini: GEMINI_API_KEY, groq: GROQ_API_KEY });
-        if (text) {
-          log.info('Generated notes', { provider });
-          return { content: text, llmSuccess: true, provider };
-        }
-        throw new Error('No content generated');
-      } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : String(error);
-        if (errorMessage === '429' || errorMessage.includes('Too Many Requests')) {
-          if (retryCount < maxRetries) {
-            log.warn('Rate limited, retrying', { provider, backoffMs, attempt: retryCount + 1, maxRetries });
-            await sleep(backoffMs);
-            retryCount++;
-            backoffMs *= 1.5; // Gentler backoff
-            continue;
-          }
-          log.error('Provider failed after retries, trying next', { provider, maxRetries });
-          break; // Move to next provider
-        }
-
-        log.error('Provider error', { provider, error });
-        break; // Non-rate-limit error, move to next provider
+  let lastError = '';
+  for (const provider of providers) {
+    try {
+      let text: string;
+      if (provider === 'claude-cli') {
+        text = await generateWithClaudeCli(prompt);
+      } else if (provider === 'claude-api') {
+        text = await generateWithClaudeApi(prompt, options.anthropicApiKey);
+      } else {
+        text = await callGroqOrGemini(provider, prompt, options);
       }
+      log.info('Generated notes', { provider });
+      return { content: text, llmSuccess: true, provider };
+    } catch (error) {
+      lastError = provider === 'claude-api'
+        ? describeClaudeApiError(error)
+        : error instanceof Error ? error.message : String(error);
+      log.error('Provider failed, trying next', { provider, error: lastError });
     }
   }
+
   // All providers failed - return raw transcript as fallback but mark as failure
-  log.warn('All LLM providers failed, returning raw transcript');
-  return { content: `# ${lectureTitle}\n\n${vttContent}`, llmSuccess: false };
+  log.warn('All LLM providers failed, returning raw transcript', { providers });
+  return fallback(lastError || 'All AI providers failed');
 }
 
 // Export concurrency limit for use in download route

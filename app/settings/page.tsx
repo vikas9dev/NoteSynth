@@ -17,18 +17,15 @@ import {
     getSettings,
     saveSettings,
     resetSettings,
-    DEFAULT_PROMPT,
+    DEFAULT_SETTINGS,
     NoteSynthSettings
 } from '../utils/settings';
+import AiProviderSettings from '../components/AiProviderSettings';
 
 type TabKey = 'download' | 'output' | 'prompt';
 
 export default function SettingsPage() {
-    const [settings, setSettings] = useState<NoteSynthSettings>({
-        customPrompt: DEFAULT_PROMPT,
-        outputFormat: 'file-per-chapter',
-        downloadContentType: 'captions-only',
-    });
+    const [settings, setSettings] = useState<NoteSynthSettings>(DEFAULT_SETTINGS);
     const [saveStatus, setSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
     const [errorMessage, setErrorMessage] = useState<string>('');
     const [isLoaded, setIsLoaded] = useState(false);
@@ -64,11 +61,7 @@ export default function SettingsPage() {
 
     const handleReset = () => {
         resetSettings();
-        setSettings({
-            customPrompt: DEFAULT_PROMPT,
-            outputFormat: 'file-per-chapter',
-            downloadContentType: 'captions-only',
-        });
+        setSettings(DEFAULT_SETTINGS);
         setSaveStatus('success');
         setErrorMessage('');
         setShowSaveModal(true);
@@ -240,6 +233,11 @@ export default function SettingsPage() {
                                     </div>
                                 </label>
                             </div>
+
+                            {/* AI provider (only relevant for AI notes) */}
+                            {settings.downloadContentType === 'ai-notes' && (
+                                <AiProviderSettings settings={settings} onChange={setSettings} />
+                            )}
                         </div>
                     )}
 

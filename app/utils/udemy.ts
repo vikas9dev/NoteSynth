@@ -1,4 +1,4 @@
-import { generateStructuredNotes } from './llmService';
+import { generateStructuredNotes, AiOptions } from './llmService';
 import { createLogger, redactUrl } from './logger';
 
 const log = createLogger('udemy');
@@ -10,6 +10,10 @@ export interface LectureInfo {
   objectIndex: number;
   llmSuccess: boolean;
   llmProvider?: string;
+  /** Why AI generation failed, when llmSuccess is false. */
+  llmError?: string;
+  /** False when Udemy has no English captions for the lecture. */
+  captionsFound: boolean;
 }
 
 export interface CourseInfo {
@@ -82,7 +86,8 @@ export async function getLectureInfo(
   cookie: string,
   preFetchedCourseInfo?: CourseInfo,
   customPrompt?: string,
-  skipAI?: boolean
+  skipAI?: boolean,
+  aiOptions?: AiOptions
 ): Promise<LectureInfo | null> {
   try {
     // Use pre-fetched course info if available, otherwise fetch it
@@ -131,6 +136,7 @@ export async function getLectureInfo(
     let content = '';
     let llmSuccess = true;  // Default true, set false on failure
     let llmProvider: string | undefined;
+    let llmError: string | undefined;
     if (data.asset?.captions?.length > 0) {
       // Find the English caption - it should be a complete object with url
       const englishCaption = data.asset.captions.find((c: unknown) =>
@@ -156,17 +162,27 @@ export async function getLectureInfo(
           llmProvider = 'none';
         } else {
           // Generate structured notes using AI
-          const result = await generateStructuredNotes(markdownContent, lectureInfo.title, customPrompt);
-          content = result.content;
-          llmSuccess = result.llmSuccess;
-          llmProvider = result.provider;
+          // Never lose the captions if AI generation fails unexpectedly.
+          try {
+            const result = await generateStructuredNotes(markdownContent, lectureInfo.title, customPrompt, aiOptions);
+            content = result.content;
+            llmSuccess = result.llmSuccess;
+            llmProvider = result.provider;
+            llmError = result.error;
+          } catch (error) {
+            log.error('AI note generation failed, using raw captions', { lectureId, error });
+            content = `## ${lectureInfo.title}\n\n${markdownContent}`;
+            llmSuccess = false;
+            llmError = error instanceof Error ? error.message : 'AI note generation failed';
+          }
         }
       } else {
         log.warn('No English captions found', { lectureId, locales: data.asset.captions.map((c: { locale_id?: string }) => c.locale_id) });
       }
     }
 
-    if (!content) {
+    const captionsFound = Boolean(content);
+    if (!captionsFound) {
       content = `## ${lectureInfo.title}\n\nNo captions available for this lecture.`;
       llmSuccess = false;
     }
@@ -177,7 +193,9 @@ export async function getLectureInfo(
       content,
       objectIndex: lectureInfo.objectIndex,
       llmSuccess,
-      llmProvider
+      llmProvider,
+      llmError,
+      captionsFound
     };
   } catch (error) {
     log.error('Failed to fetch lecture', { courseId, lectureId, error });
