@@ -13,6 +13,7 @@ export default function HistoryPage() {
 
     useEffect(() => {
         const sessions = getHistory();
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- read browser-only state after mount to avoid a hydration mismatch
         setHistory(sessions);
         // Expand most recent by default
         if (sessions.length > 0) {

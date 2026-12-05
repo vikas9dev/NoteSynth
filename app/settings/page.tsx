@@ -38,6 +38,7 @@ export default function SettingsPage() {
     // Load settings from localStorage on mount
     useEffect(() => {
         const loaded = getSettings();
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- read browser-only state after mount to avoid a hydration mismatch
         setSettings(loaded);
         setIsLoaded(true);
     }, []);

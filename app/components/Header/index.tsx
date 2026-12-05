@@ -12,6 +12,7 @@ export default function Header() {
   useEffect(() => {
     // Check initial dark mode state
     const isDarkMode = document.documentElement.classList.contains('dark');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read browser-only state after mount to avoid a hydration mismatch
     setIsDark(isDarkMode);
 
     // Handle scroll effect
