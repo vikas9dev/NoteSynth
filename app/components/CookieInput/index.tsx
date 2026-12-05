@@ -15,6 +15,8 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
   const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [detecting, setDetecting] = useState(false);
+  const [detectedFrom, setDetectedFrom] = useState<string | null>(null);
 
   useEffect(() => {
     // Load cookie from localStorage on mount
@@ -35,9 +37,33 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
           console.error('Failed to parse stored courses:', e);
         }
       }
+    } else {
+      // No saved cookie (including after using demo mode): try auto-detection.
+      // This only pre-fills the box; demo mode is cleared once the user saves a real cookie.
+      detectBrowserCookie();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Optional: if the server runs on this machine, try to read the Udemy session
+  // straight from an installed browser. Silently does nothing if unavailable.
+  const detectBrowserCookie = async () => {
+    setDetecting(true);
+    try {
+      const response = await fetch('/api/udemy/browser-cookie', { cache: 'no-store' });
+      if (!response.ok) return;
+      const data: { found: boolean; cookie?: string; browser?: string; profile?: string } = await response.json();
+      if (data.found && data.cookie) {
+        // Don't overwrite anything the user typed while detection was running.
+        setCookie((current) => (current.trim() ? current : data.cookie!));
+        setDetectedFrom(`${data.browser} (${data.profile})`);
+      }
+    } catch {
+      // Detection is best-effort; the manual flow continues as before.
+    } finally {
+      setDetecting(false);
+    }
+  };
 
   const fetchCourses = async (cookieValue: string, isBackground = false) => {
     if (!isBackground) {
@@ -152,6 +178,7 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
                   setCookie(e.target.value);
                   setError(null);
                   setSuccess(false);
+                  setDetectedFrom(null);
                 }}
                 placeholder="Paste your Udemy cookie here..."
                 className="w-full border-2 border-gray-200 dark:border-slate-700 rounded-xl p-4 h-32 text-sm 
@@ -168,6 +195,19 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
                 </div>
               )}
             </div>
+
+            {/* Browser auto-detection status */}
+            {detecting && !cookie && (
+              <p className="text-sm text-gray-500 dark:text-gray-400" role="status">
+                Looking for a Udemy login in your browsers…
+              </p>
+            )}
+            {detectedFrom && (
+              <p className="text-sm text-green-700 dark:text-green-400 flex items-center gap-1.5" role="status">
+                <CheckCircleIcon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+                Cookie auto-filled from {detectedFrom}. Click &quot;Save &amp; Load Courses&quot; to continue.
+              </p>
+            )}
 
             {/* Help Text */}
             <div className="bg-indigo-50 dark:bg-slate-800/50 rounded-lg p-4 text-sm">

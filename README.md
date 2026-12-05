@@ -1,6 +1,8 @@
 # NoteSynth
 
-Generate AI-powered markdown notes from Udemy course captions using **Google's Gemini API** or **Groq Cloud**. Transform lecture transcripts into well-structured, readable notes organized by chapters and lectures.
+Download **Udemy course captions** as clean, organized Markdown files — one ZIP, structured by chapters and lectures. No API key needed.
+
+Want more? Optionally turn those captions into **AI-generated study notes** using **Groq Cloud** or **Google's Gemini API**.
 
 ---
 
@@ -11,34 +13,40 @@ Generate AI-powered markdown notes from Udemy course captions using **Google's G
 > ⚠️ **Important Notes:**
 >
 > - This Netlify deployment runs on a free tier with limited resources (4 GB RAM). As a result, downloading **multiple lectures at once** may cause the app to freeze.
-> - The live site uses **free-tier AI models**, so API quotas may be exhausted at any time.
+> - AI notes on the live site use **free-tier AI models**, so API quotas may be exhausted at any time. Caption downloads don't use AI.
 > - ✅ **Limited usage:** You can download **one lecture at a time** via the live site.
-> - 🚀 **For best experience:** Use **Docker** or run locally with your own API keys to download **multiple lectures** without limitations.
+> - 🚀 **For best experience:** Use **Docker** or run locally to download **multiple lectures** without limitations.
 
 ---
 
-## 📥 Setup & Download Notes
+## 📥 Setup
 
-Choose one of the following methods to set up NoteSynth and download notes from your Udemy courses.
+Choose one of the following methods to set up NoteSynth.
 
 ### Prerequisites
 
-- **AI API Keys**: 
+- **Udemy Account**: You need to be enrolled in the Udemy courses you want to download
+- **Udemy Cookie**: Required to access course content (detected automatically on local runs, or see instructions below)
+- **AI API Keys** *(optional, only for AI notes)*:
   - **Groq (Recommended for Speed)**: Get a free key from [Groq Console](https://console.groq.com/keys)
   - **Gemini (Stable)**: Get a free key from [Google AI Studio](https://aistudio.google.com/apikey)
-- **Udemy Account**: You need to be enrolled in Udemy courses to generate notes
-- **Udemy Cookie**: Required to access course content (instructions below)
 
 ### Option 1: Docker (Recommended)
 
 **Docker Hub:** [vikas9dev/notesynth](https://hub.docker.com/r/vikas9dev/notesynth)
 
-#### Quick Start
+#### Quick Start (captions)
+
+```bash
+docker run -p 3000:3000 vikas9dev/notesynth
+```
+
+#### With AI notes enabled
 
 ```bash
 docker run -p 3000:3000 \
-  -e GEMINI_API_KEY=your_gemini_key \
   -e GROQ_API_KEY=your_groq_key \
+  -e GEMINI_API_KEY=your_gemini_key \
   vikas9dev/notesynth
 ```
 
@@ -46,10 +54,13 @@ docker run -p 3000:3000 \
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `GROQ_API_KEY` | ⚠️ Optional* | Your Groq key (Recommended Primary) |
-| `GEMINI_API_KEY` | ⚠️ Optional* | Your Gemini key (Fallback) |
+| `GROQ_API_KEY` | Only for AI notes* | Your Groq key (primary AI provider) |
+| `GEMINI_API_KEY` | Only for AI notes* | Your Gemini key (fallback AI provider) |
+| `BROWSER_COOKIE_AUTODETECT` | No | Set to `false` to disable automatic cookie detection (local runs only) |
+| `LOG_DIR` | No | Folder for server log files (default: `logs/`) |
+| `LOG_TO_FILE` | No | Set to `false` to log to the console only |
 
-*\*At least one AI key must be provided. If both are provided, NoteSynth will use Groq primarily and fall back to Gemini if rate limits are hit.*
+*\*For AI notes, at least one AI key must be provided. If both are provided, NoteSynth uses Groq first and falls back to Gemini if rate limits are hit. Caption downloads need no keys.*
 
 ---
 
@@ -61,7 +72,7 @@ docker run -p 3000:3000 \
 npm install
 ```
 
-#### Configuration
+#### Configuration (optional, only for AI notes)
 
 Create a `.env.local` file in the root directory:
 
@@ -80,7 +91,57 @@ The application will be available at http://localhost:3000
 
 ---
 
-## 🛡️ AI Stability & Rate Limiting
+## 📖 How to Download Captions
+
+1. **Step 1: Get Your Udemy Cookie**
+   - **Automatic (local runs only):** when NoteSynth runs on the same machine as your browser (`npm run dev` / `npm start`, Node 22.5+), it checks Chrome, Chromium, Brave, Edge and Firefox for a logged-in Udemy session and pre-fills the cookie for you. This works on Linux and macOS; on Windows only Firefox is supported. Docker and remote deployments skip it. It only answers requests made to `localhost`. Set `BROWSER_COOKIE_AUTODETECT=false` to turn it off.
+   - **Manual:**
+     - Log in to [Udemy.com](https://www.udemy.com)
+     - Open Developer Tools (F12) > Network Tab
+     - Click on any course to trigger a request
+     - Copy the value of the `cookie` header.
+
+2. **Step 2: Download**
+   - Click **"Save & Load Courses"**
+   - Select your course and pick the lectures you want.
+   - Click **"Download Captions"** (the button reads **"Generate Notes"** when AI mode is selected).
+   - A ZIP file of Markdown caption files downloads automatically when completed.
+
+### Features
+
+- 📝 **Captions by Default**: Download raw lecture captions as Markdown — fast, and no API key or AI credits needed.
+- 🍪 **Automatic Cookie Detection**: On local runs, your Udemy login is found in your browser and filled in for you.
+- 📚 **Organized Output**: ZIP files structured by chapters and lecture indices; choose **Chapter-based** or **Section-based** files.
+- 📦 **One-Click Export**: Batch download entire chapters as a single ZIP.
+- 📊 **Real-Time Progress**: Watch lecture-by-lecture progress with live status updates.
+- 📜 **Generation History**: Track all your past sessions in the dedicated History page with download filenames.
+- 💾 **Local Cache**: Stores your cookie, course list, and history in your browser storage.
+- 🤖 **Optional AI Notes**: Turn captions into structured notes with Groq (Llama 3.3) or Google Gemini, using your own custom prompt.
+
+### Why Captions?
+
+- **Faster Downloads**: No AI calls, so downloads are nearly instant
+- **No API Credits Used**: Nothing to set up, no rate limits to hit
+- **Use Your Preferred AI**: Process the raw captions with AI-powered tools like:
+  - **[Cursor](https://cursor.sh/)** - AI-first code editor
+  - **[Antigravity](https://www.antigravity.ai/)** - AI coding assistant
+  - **ChatGPT**, **Claude**, or any other AI tool of your choice
+
+> 💡 **Pro Tip**: Download captions in bulk, then use your IDE's AI features to generate customized notes with your own prompts!
+
+---
+
+## 🤖 AI Notes (Optional)
+
+Prefer NoteSynth to write the notes for you? Switch to AI mode:
+
+1. Add `GROQ_API_KEY` and/or `GEMINI_API_KEY` (see [Setup](#-setup))
+2. Go to **Settings** → **Download Content** tab
+3. Select **"AI Transformed Notes"** and click **Save**
+4. Optionally edit the AI prompt and output format in the other Settings tabs
+5. Generate as usual — each lecture's captions are rewritten into structured Markdown notes, with **Tips**, **Warnings**, and **Examples** highlighted
+
+### AI Stability & Rate Limiting
 
 NoteSynth is built to handle the aggressive rate limits of free-tier AI providers:
 
@@ -90,53 +151,9 @@ NoteSynth is built to handle the aggressive rate limits of free-tier AI provider
 
 ---
 
-## 📖 How to Download Notes
+## 🧾 Logs
 
-1. **Step 1: Get Your Udemy Cookie**
-   - Log in to [Udemy.com](https://www.udemy.com)
-   - Open Developer Tools (F12) > Network Tab
-   - Click on any course to trigger a request
-   - Copy the value of the `cookie` header.
-
-2. **Step 2: Generate**
-   - Click **"Save & Load Courses"**
-   - Select your course and use the **"Select Lectures"** screen.
-   - Click **"Generate Notes"**. 
-   - A ZIP file will download automatically when completed.
-
-### Features
-
-- 🤖 **Multi-AI Support**: Integrated with Groq (Llama 3.3) and Google Gemini (1.5 Flash).
-- 📊 **Real-Time Progress**: Watch lecture-by-lecture progress with live status updates for captions and LLM processing.
-- 📜 **Generation History**: Track all your past sessions in the dedicated History page with download filenames.
-- ⚙️ **Complete Customization**: Edit AI prompts and choose between **Chapter-based** or **Section-based** output formats.
-- ⚡ **Captions Only Mode**: Download raw captions without AI processing for faster downloads.
-- 🔄 **Resilient Processing**: Built-in exponential backoff and provider fallback system.
-- 📚 **Organized Output**: ZIP files structured by chapters and lecture indices.
-- 🎨 **Smart Markdown**: Detects **Tips**, **Warnings**, and **Examples** with emojis and bolding.
-- 📦 **One-Click Export**: Batch download entire chapters as a single ZIP.
-- 💾 **Local Cache**: Securely stores your cookie, course list, and history in browser storage.
-
----
-
-## ⚡ Captions Only Mode
-
-NoteSynth offers a **Captions Only** download option for users who prefer to process notes using their own AI tools:
-
-1. Go to **Settings** → **Download Content** tab
-2. Select **"Captions Only"**
-3. Generate notes as usual - downloads will be significantly faster
-
-### Why Use Captions Only?
-
-- **Faster Downloads**: Skips all AI API calls, making downloads nearly instant
-- **No API Credits Used**: Perfect when you've hit rate limits or want to save API quota
-- **Use Your Preferred AI**: Process the raw captions with AI-powered IDEs like:
-  - **[Cursor](https://cursor.sh/)** - AI-first code editor
-  - **[Antigravity](https://www.antigravity.ai/)** - AI coding assistant
-  - **ChatGPT**, **Claude**, or any other AI tool of your choice
-
-> 💡 **Pro Tip**: Download captions in bulk, then use your IDE's AI features to generate customized notes with your own prompts!
+Server logs are written to `logs/notesynth-YYYY-MM-DD.log` (one JSON entry per line). Change the folder with `LOG_DIR`, or disable file logging with `LOG_TO_FILE=false`. Cookies and signed caption-URL tokens are never logged.
 
 ---
 

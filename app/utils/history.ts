@@ -91,7 +91,8 @@ export function clearHistory(): void {
 export function createNewSession(
     courseId: string,
     courseTitle: string,
-    lectureIds: string[]
+    lectureIds: string[],
+    captionsOnly = false
 ): GenerationSession {
     return {
         id: `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -105,5 +106,6 @@ export function createNewSession(
         })),
         status: 'in-progress',
         expanded: false,  // Hidden by default
+        captionsOnly,
     };
 }

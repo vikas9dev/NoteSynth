@@ -73,7 +73,8 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, on
     const session = createNewSession(
       courseId,
       courseTitle || `Course ${courseId}`,
-      lectureIds.map(id => id.toString())
+      lectureIds.map(id => id.toString()),
+      getSettings().downloadContentType === 'captions-only'
     );
     sessionIdRef.current = session.id;
     setCurrentSession(session);
@@ -83,7 +84,7 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, on
     setProgress({
       progress: 0,
       status: 'processing',
-      message: 'Starting note generation...'
+      message: getSettings().downloadContentType === 'captions-only' ? 'Starting caption download...' : 'Starting note generation...'
     });
     setZipStatus('idle');
 
@@ -180,11 +181,19 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, on
         window.URL.revokeObjectURL(url);
 
         setZipStatus('downloaded');
+        const captionsOnly = settings.downloadContentType === 'captions-only';
         setProgress(prev => ({
           ...prev,
           status: 'completed',
-          message: 'Notes (Client-Side) generated successfully!'
+          message: captionsOnly ? 'Captions downloaded successfully!' : 'Notes generated successfully!'
         }));
+
+        if (sessionIdRef.current) {
+          const downloadedFilename = `${parentFolder}.zip`;
+          updateSession(sessionIdRef.current, { status: 'completed', downloadedFilename });
+          setCurrentSession(prev => prev ? { ...prev, status: 'completed', downloadedFilename } : null);
+          setHistory(getHistory());
+        }
 
       } catch (error) {
         console.error('Error generating client-side ZIP:', error);
@@ -359,7 +368,7 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, on
                         ? 'Success!'
                         : progress.status === 'error'
                           ? 'Error'
-                          : 'Generating Notes'}
+                          : currentSession.captionsOnly ? 'Downloading Captions' : 'Generating Notes'}
                     </h3>
                     {zipStatus === 'generating' && (
                       <span className="flex items-center gap-1 text-sm text-blue-600 dark:text-blue-400 font-medium">

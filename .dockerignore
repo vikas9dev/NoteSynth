@@ -60,3 +60,6 @@ docker-compose.yml
 # Vercel
 .vercel
 
+
+# server logs
+logs

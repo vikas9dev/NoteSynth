@@ -6,7 +6,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { CurriculumItem } from '../../types/udemy';
 import GenerateProgress from '../../components/GenerateProgress';
-import { ChevronDownIcon, ChevronRightIcon, CheckIcon, LockClosedIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { ChevronDownIcon, ChevronRightIcon, CheckIcon, LockClosedIcon, XMarkIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline';
+import { getSettings } from '../../utils/settings';
 import { SparklesIcon } from '@heroicons/react/24/solid';
 
 interface ChapterData {
@@ -37,6 +38,12 @@ export default function CoursePage({ params }: PageProps) {
   const [expandedChapters, setExpandedChapters] = useState<Set<number>>(new Set());
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [showDemoError, setShowDemoError] = useState(false);
+  // Captions-only is the default; read the saved mode after mount to avoid a hydration mismatch.
+  const [captionsOnly, setCaptionsOnly] = useState(true);
+
+  useEffect(() => {
+    setCaptionsOnly(getSettings().downloadContentType === 'captions-only');
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -452,7 +459,7 @@ export default function CoursePage({ params }: PageProps) {
                     {selectedLectures.size} lecture{selectedLectures.size !== 1 ? 's' : ''} selected
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Ready to generate notes
+                    {captionsOnly ? 'Ready to download captions' : 'Ready to generate AI notes'}
                   </p>
                 </div>
               </div>
@@ -461,8 +468,12 @@ export default function CoursePage({ params }: PageProps) {
                 disabled={selectedLectures.size === 0}
                 className="btn-gradient flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
               >
-                <SparklesIcon className="h-5 w-5" />
-                <span className="font-semibold">Generate Notes</span>
+                {captionsOnly ? (
+                  <ArrowDownTrayIcon className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <SparklesIcon className="h-5 w-5" aria-hidden="true" />
+                )}
+                <span className="font-semibold">{captionsOnly ? 'Download Captions' : 'Generate Notes'}</span>
               </button>
             </div>
           </div>

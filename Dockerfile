@@ -31,7 +31,7 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 
 # Environment variable documentation (visible in docker inspect)
-# Users MUST provide GEMINI_API_KEY or GROQ_API_KEY at runtime
+# API keys are only needed for AI notes (captions download works without them)
 ENV NODE_ENV=production
 # GEMINI_API_KEY - Optional: Your Gemini API key
 # GROQ_API_KEY - Optional: Your Groq API key

@@ -35,7 +35,7 @@ Here is the lecture transcript:
 export const DEFAULT_SETTINGS: NoteSynthSettings = {
     customPrompt: DEFAULT_PROMPT,
     outputFormat: 'file-per-chapter',
-    downloadContentType: 'ai-notes',
+    downloadContentType: 'captions-only',
 };
 
 const SETTINGS_KEY = 'notesynth_settings';
@@ -97,9 +97,9 @@ export function getSettings(): NoteSynthSettings {
             outputFormat: parsed.outputFormat === 'file-per-section'
                 ? 'file-per-section'
                 : 'file-per-chapter',
-            downloadContentType: parsed.downloadContentType === 'captions-only'
-                ? 'captions-only'
-                : 'ai-notes',
+            downloadContentType: parsed.downloadContentType === 'ai-notes'
+                ? 'ai-notes'
+                : 'captions-only',
         };
     } catch {
         console.error('Failed to parse settings from localStorage');

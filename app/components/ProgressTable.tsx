@@ -55,11 +55,16 @@ function formatDate(timestamp: number): string {
 }
 
 export default function ProgressTable({ session, onToggle, onDelete, isActive = false }: ProgressTableProps) {
-    const completedCount = session.lectures.filter(l => l.llmStatus === 'done' || l.llmStatus === 'skipped').length;
-    const errorCount = session.lectures.filter(l => l.llmStatus === 'error').length;
+    // Newer sessions record the mode; older history entries fall back to inferring it.
+    const isCaptionsOnly = session.captionsOnly
+        ?? (session.lectures.length > 0 && session.lectures.every(l => l.llmStatus === 'skipped' || l.llmStatus === 'pending'));
 
-    // Check if this is a captions-only session (all lectures have 'skipped' llmStatus)
-    const isCaptionsOnly = session.lectures.length > 0 && session.lectures.every(l => l.llmStatus === 'skipped' || l.llmStatus === 'pending');
+    const completedCount = isCaptionsOnly
+        ? session.lectures.filter(l => l.captionStatus === 'done').length
+        : session.lectures.filter(l => l.llmStatus === 'done' || l.llmStatus === 'skipped').length;
+    const errorCount = isCaptionsOnly
+        ? session.lectures.filter(l => l.captionStatus === 'error').length
+        : session.lectures.filter(l => l.llmStatus === 'error').length;
 
     return (
         <div className={`glass-card rounded-xl overflow-hidden ${isActive ? 'ring-2 ring-indigo-500/30' : ''}`}>
@@ -142,7 +147,7 @@ export default function ProgressTable({ session, onToggle, onDelete, isActive = 
                                     key={lecture.lectureId}
                                     className={`${lecture.llmStatus === 'calling' || lecture.captionStatus === 'fetching'
                                         ? 'bg-blue-50 dark:bg-blue-900/10'
-                                        : lecture.llmStatus === 'error'
+                                        : (isCaptionsOnly ? lecture.captionStatus === 'error' : lecture.llmStatus === 'error')
                                             ? 'bg-red-50 dark:bg-red-900/10'
                                             : ''
                                         }`}
