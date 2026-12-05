@@ -30,22 +30,24 @@ We use **[release-please](https://github.com/googleapis/release-please)** for au
    - Version bump in `package.json`
    - Generated CHANGELOG
 
-3. **Merge the Release PR** when ready → triggers Docker build with version tag
+3. **Merge the Release PR** when ready → creates the tag and GitHub Release, and builds the Docker image with version tags
 
 ### Workflows
 
 | Workflow | File | Trigger | Action |
 |----------|------|---------|--------|
-| Release Please | `release-please.yml` | Push to main | Creates/updates Release PR |
-| Docker Build | `docker-publish.yml` | Push to main | Builds `:latest` |
-| Docker Release | `docker-publish.yml` | Release published | Builds `:latest` + `:v1.2.0` |
+| Release Please | `release-please.yml` | Push to main | Creates/updates the Release PR, or creates the release when that PR is merged; then calls the Docker build |
+| Docker Build | `docker-publish.yml` | Called by Release Please, or run manually | Builds and pushes the image, then syncs `README.md` to Docker Hub |
+
+The Docker build is called from the Release Please workflow, not triggered by the `release` event: releases created with the default `GITHUB_TOKEN` don't start other workflows.
 
 ### Docker Tags Created
 
-| Event | Tags |
-|-------|------|
-| Push to main | `vikas9dev/notesynth:latest` |
-| Release published | `vikas9dev/notesynth:latest`, `:1.2.0`, `:1.2` |
+| Event | Tags | Platforms |
+|-------|------|-----------|
+| Push to main | `vikas9dev/notesynth:latest` | `linux/amd64` |
+| Push to main that creates a release (e.g. 1.2.0) | `vikas9dev/notesynth:latest`, `:1.2.0`, `:1.2` | `linux/amd64`, `linux/arm64` |
+| Manual run on another branch | `vikas9dev/notesynth:sha-<commit>` | `linux/amd64` |
 
 ### Required GitHub Secrets
 
