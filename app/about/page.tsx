@@ -14,8 +14,14 @@ import {
 } from '@heroicons/react/24/outline';
 
 export const metadata: Metadata = {
-    title: 'About NoteSynth',
+    title: 'About',
     description: 'What NoteSynth is, how to set it up, and how its Captions and AI Notes modes work.',
+    alternates: { canonical: '/about' },
+    openGraph: {
+        title: 'About NoteSynth',
+        description: 'What NoteSynth is, how to set it up, and how its Captions and AI Notes modes work.',
+        url: '/about',
+    },
 };
 
 const code = 'px-1.5 py-0.5 bg-gray-200 dark:bg-slate-700 rounded text-sm font-mono';
@@ -235,7 +241,7 @@ export default function AboutPage() {
                 </section>
 
                 {/* Privacy */}
-                <section className="mb-12">
+                <section id="privacy" className="mb-12 scroll-mt-24">
                     <SectionTitle icon={ShieldCheckIcon} gradient="from-pink-500 to-rose-500">Privacy &amp; Security</SectionTitle>
                     <ul className="glass-card rounded-2xl p-6 space-y-3 text-sm text-gray-600 dark:text-gray-400">
                         {[

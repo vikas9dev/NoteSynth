@@ -1,5 +1,4 @@
-'use client';
-
+import { postMetadata } from '../posts';
 import Link from 'next/link';
 import {
     ArrowLeftIcon,
@@ -71,6 +70,8 @@ const troubleshooting = [
         a: 'The AI step failed for that video (for example a missing key or a very long transcript), so its raw captions were saved instead. The message under the video says why.',
     },
 ];
+
+export const metadata = postMetadata('youtube-videos-and-playlists');
 
 export default function YoutubeVideosAndPlaylists() {
     return (

@@ -1,5 +1,4 @@
-'use client';
-
+import { postMetadata } from '../posts';
 import Link from 'next/link';
 import {
     ArrowLeftIcon,
@@ -53,6 +52,8 @@ function Support({ ok, label }: { ok: boolean; label: string }) {
         <XCircleIcon className="h-5 w-5 text-red-500 mx-auto" aria-label={`${label}: not supported`} />
     );
 }
+
+export const metadata = postMetadata('automatic-cookie-detection');
 
 export default function AutomaticCookieDetection() {
     return (
