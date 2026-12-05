@@ -2,6 +2,10 @@
   "name": "notesynth",
   "version": "2.0.0",
   "private": true,
+  "license": "MIT",
+  "description": "Download Udemy and YouTube captions as Markdown, with optional AI study notes",
+  "repository": "github:vikas9dev/NoteSynth",
+  "homepage": "https://github.com/vikas9dev/NoteSynth#readme",
   "engines": {
     "node": ">=20.9"
   },
