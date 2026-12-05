@@ -123,10 +123,6 @@ Open **YouTube** in the header, paste a video link (`youtube.com/watch?v=…`, `
 - Uses the same mode as Udemy: raw captions by default, or AI notes when **AI Transformed Notes** is selected in Settings (same providers and keys).
 - No YouTube account or API key is needed.
 
-## 📁 File Upload (Coming Soon)
-
-Notes from your own audio and video files are planned. The **File Upload** page in the header previews what's coming; it doesn't process files yet.
-
 ---
 
 ## ✨ Features

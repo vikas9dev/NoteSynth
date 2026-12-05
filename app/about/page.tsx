@@ -128,18 +128,14 @@ export default function AboutPage() {
                 {/* Sources */}
                 <section className="mb-12" aria-labelledby="sources-heading">
                     <h2 id="sources-heading" className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Sources</h2>
-                    <ul className="grid sm:grid-cols-3 gap-4">
+                    <ul className="grid sm:grid-cols-2 gap-4">
                         {[
-                            { name: 'Udemy courses', href: '/', text: 'Whole courses, chapters or single lectures, as one organized ZIP.', soon: false },
-                            { name: 'YouTube videos', href: '/youtube', text: 'Paste a link to any public video with captions and get one Markdown file.', soon: false },
-                            { name: 'File Upload', href: '/file', text: 'Your own audio and video recordings.', soon: true },
+                            { name: 'Udemy courses', href: '/', text: 'Whole courses, chapters or single lectures, as one organized ZIP.' },
+                            { name: 'YouTube videos', href: '/youtube', text: 'Paste a link to any public video with captions and get one Markdown file.' },
                         ].map((src) => (
                             <li key={src.name}>
                                 <Link href={src.href} className="block h-full glass-card rounded-2xl p-5 hover:shadow-lg transition-shadow">
-                                    <span className="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
-                                        {src.name}
-                                        {src.soon && <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">Soon</span>}
-                                    </span>
+                                    <span className="block font-semibold text-gray-900 dark:text-white">{src.name}</span>
                                     <span className="block text-sm text-gray-600 dark:text-gray-400 mt-1">{src.text}</span>
                                 </Link>
                             </li>
