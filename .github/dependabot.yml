@@ -18,3 +18,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Odd-numbered Node releases are short-lived (no LTS), so Dependabot
+      # proposed node:25 (end of life 2026-06-01). Move the base image to the
+      # next even-numbered LTS by hand; keep minor/patch updates automatic.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
