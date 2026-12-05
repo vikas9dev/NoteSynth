@@ -45,7 +45,7 @@ export default function WhatIsNoteSynth() {
                     </p>
                     <p className="text-lg text-gray-600 dark:text-gray-300 leading-relaxed mt-4">
                         <strong className="text-gray-900 dark:text-white">NoteSynth</strong> is a free, open-source tool that solves this problem by automatically
-                        converting your Udemy course videos into well-structured, beautiful Markdown notes you can review anytime.
+                        downloading your Udemy course captions as clean Markdown files, and optionally turning them into well-structured, beautiful notes with AI.
                     </p>
                 </div>
 
@@ -59,11 +59,11 @@ export default function WhatIsNoteSynth() {
                     </div>
 
                     <div className="glass-card rounded-2xl p-6">
-                        <p className="text-gray-600 dark:text-gray-300 mb-4">NoteSynth is an AI-powered application that:</p>
+                        <p className="text-gray-600 dark:text-gray-300 mb-4">NoteSynth is a free tool that:</p>
                         <ul className="space-y-3">
                             {[
                                 { icon: '📥', text: 'Extracts captions from your Udemy course lectures' },
-                                { icon: '✨', text: 'Transforms them into clean, organized study notes using AI' },
+                                { icon: '✨', text: 'Optionally transforms them into organized study notes with Claude, Groq or Gemini' },
                                 { icon: '📊', text: 'Shows real-time progress as each lecture is processed' },
                                 { icon: '📜', text: 'Tracks your generation history for easy reference' },
                                 { icon: '📦', text: 'Downloads everything as a structured ZIP file' },
@@ -94,10 +94,10 @@ export default function WhatIsNoteSynth() {
                         <div className="glass-card rounded-2xl p-6 hover:shadow-lg transition-shadow">
                             <div className="flex items-center gap-3 mb-4">
                                 <span className="text-2xl">📝</span>
-                                <h3 className="text-lg font-bold text-gray-900 dark:text-white">AI-Powered Note Generation</h3>
+                                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Optional AI Note Generation</h3>
                             </div>
                             <p className="text-gray-600 dark:text-gray-300 text-sm mb-3">
-                                Using advanced language models (Groq and Google Gemini), NoteSynth doesn&apos;t just copy the captions—it intelligently restructures them:
+                                Captions download as-is by default. Switch on AI notes and Claude (via Claude Code or an API key), Groq or Google Gemini restructures them:
                             </p>
                             <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
                                 <li>✅ Clear headings and subheadings</li>
@@ -133,8 +133,8 @@ export default function WhatIsNoteSynth() {
                                 <h3 className="text-lg font-bold text-gray-900 dark:text-white">Privacy First</h3>
                             </div>
                             <p className="text-gray-600 dark:text-gray-300 text-sm">
-                                Your Udemy cookie is stored only in your browser—never on our servers.
-                                We don&apos;t have access to your account or course data.
+                                Your Udemy cookie and any AI keys are stored only in your browser—never on a server.
+                                They are used only to fetch your captions and generate your notes.
                             </p>
                         </div>
 
@@ -281,8 +281,11 @@ export default function WhatIsNoteSynth() {
                     <div className="bg-gray-900 rounded-xl p-4 mb-6 text-left overflow-x-auto">
                         <div className="text-xs text-gray-400 mb-2">🐳 Quick Start with Docker</div>
                         <pre className="text-sm font-mono text-green-400 whitespace-pre-wrap">
-                            {`docker run -p 3000:3000 \\\n  -e GROQ_API_KEY=your_key \\\n  vikas9dev/notesynth`}
+                            {`docker run -p 3000:3000 vikas9dev/notesynth`}
                         </pre>
+                        <p className="text-xs text-gray-400 mt-2">
+                            No config file needed. For AI notes, paste a Claude, Groq or Gemini key in Settings.
+                        </p>
                     </div>
 
                     <div className="flex flex-col sm:flex-row gap-4 justify-center">

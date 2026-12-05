@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import BlogFigure from '../../components/BlogFigure';
 import { ArrowLeftIcon, ClockIcon, CalendarIcon, TableCellsIcon, FolderOpenIcon, ArrowPathIcon, CheckCircleIcon, XCircleIcon } from '@heroicons/react/24/outline';
 
 export default function HistoryAndProgressFeatures() {
@@ -72,14 +73,14 @@ export default function HistoryAndProgressFeatures() {
                                 <CheckCircleIcon className="h-6 w-6 text-green-500 flex-shrink-0 mt-0.5" />
                                 <div>
                                     <h4 className="font-semibold text-gray-900 dark:text-white">LLM Processing</h4>
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">Watch as AI transforms transcripts into structured notes</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">In AI notes mode, watch as AI transforms transcripts into structured notes (this column is hidden in the default Captions mode)</p>
                                 </div>
                             </div>
                             <div className="flex items-start gap-3">
                                 <XCircleIcon className="h-6 w-6 text-red-500 flex-shrink-0 mt-0.5" />
                                 <div>
                                     <h4 className="font-semibold text-gray-900 dark:text-white">Error Visibility</h4>
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">Rate limits or API errors are clearly shown per lecture</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">Rate limits or API errors are shown per lecture, with the reason (for example &quot;Claude API key is invalid&quot;)</p>
                                 </div>
                             </div>
                         </div>
@@ -104,6 +105,10 @@ export default function HistoryAndProgressFeatures() {
                                     <span>❌</span>
                                     <span className="text-gray-600 dark:text-gray-400">Error</span>
                                 </div>
+                                <div className="flex items-center gap-2">
+                                    <span>⚡</span>
+                                    <span className="text-gray-600 dark:text-gray-400">Skipped (no AI needed)</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -123,6 +128,14 @@ export default function HistoryAndProgressFeatures() {
                             All your past generation sessions are now saved and accessible from the new History page.
                             Click the <strong>History</strong> link in the navigation to view them anytime.
                         </p>
+
+                        <BlogFigure
+                            src="/img/generation-history.png"
+                            alt="NoteSynth Generation History page listing three past sessions with their time, number of lectures completed, failure count, status and the downloaded ZIP filename"
+                            width={922}
+                            height={465}
+                            caption="The History page lists every session with its results and ZIP filename."
+                        />
 
                         <div className="grid md:grid-cols-2 gap-6">
                             <div className="p-4 bg-gray-50 dark:bg-slate-700/50 rounded-xl">

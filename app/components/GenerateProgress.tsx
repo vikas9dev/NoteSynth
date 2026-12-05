@@ -218,7 +218,13 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, on
               'Cache-Control': 'no-cache',
               'X-Udemy-Cookie': cookie || '',
               'X-Custom-Prompt-Encoded': encodedPrompt,
-              'X-Download-Content-Type': settings.downloadContentType
+              'X-Download-Content-Type': settings.downloadContentType,
+              ...(settings.downloadContentType === 'ai-notes' && {
+                'X-AI-Provider': settings.aiProvider,
+                ...(settings.anthropicApiKey && { 'X-Anthropic-Api-Key': settings.anthropicApiKey }),
+                ...(settings.groqApiKey && { 'X-Groq-Api-Key': settings.groqApiKey }),
+                ...(settings.geminiApiKey && { 'X-Gemini-Api-Key': settings.geminiApiKey }),
+              }),
             },
             signal: abortController.signal
           }
@@ -258,6 +264,8 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, on
                     lecture: data.lecture,
                     captionStatus: data.captionStatus || 'pending',
                     llmStatus: data.llmStatus || 'pending',
+                    llmProvider: data.llmProvider,
+                    error: data.error,
                   };
 
                   updateLectureInSession(sessionIdRef.current, data.lectureId, lectureUpdate);

@@ -35,6 +35,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 # GEMINI_API_KEY - Optional: Your Gemini API key
 # GROQ_API_KEY - Optional: Your Groq API key
+# ANTHROPIC_API_KEY - Optional: Your Claude API key
 
 # Create a non-root user for security
 RUN addgroup --system --gid 1001 nodejs

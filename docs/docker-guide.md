@@ -8,7 +8,7 @@ This guide covers how to build, test, and publish the NoteSynth Docker image.
 
 - [Docker](https://docs.docker.com/get-docker/) installed
 - [Docker Hub](https://hub.docker.com/) account (for publishing)
-- Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey)
+- No API key is needed to build or run the image. AI-notes keys (Claude, Groq or Gemini) are entered by users in the app's **Settings** page
 
 ---
 
@@ -97,11 +97,11 @@ docker build --build-arg VERSION=$VERSION -t notesynth:latest -t notesynth:$VERS
 ### Testing Locally
 
 ```bash
-# Run the container
-docker run -p 3000:3000 -e GEMINI_API_KEY=your_api_key_here notesynth
+# Run the container (captions work out of the box; AI keys are entered in Settings)
+docker run -p 3000:3000 notesynth
 
 # Run in detached mode
-docker run -d -p 3000:3000 -e GEMINI_API_KEY=your_key --name notesynth-app notesynth
+docker run -d -p 3000:3000 --name notesynth-app notesynth
 
 # View logs
 docker logs notesynth-app
@@ -128,11 +128,19 @@ docker push YOUR_USERNAME/notesynth:$VERSION
 
 ## Environment Variables
 
+None are required. API keys are normally entered by each user in **Settings → Download Content → AI Transformed Notes** and saved in their browser. Set these only to provide server-wide default keys:
+
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `GEMINI_API_KEY` | ✅ Yes | Gemini API key for AI-powered note generation |
+| `ANTHROPIC_API_KEY` | No | Server-wide Claude API key |
+| `GROQ_API_KEY` | No | Server-wide Groq API key |
+| `GEMINI_API_KEY` | No | Server-wide Gemini API key |
+| `CLAUDE_MODEL` | No | Model for Claude API calls (default: `claude-opus-5-5`) |
+| `LOG_DIR` / `LOG_TO_FILE` | No | Server log folder (default: `logs/`) / set `false` to disable file logs |
 | `PORT` | No | Port to run on (default: 3000) |
 | `NODE_ENV` | No | Environment mode (default: production) |
+
+The image does not include the Claude Code CLI, so Claude in Docker always uses an API key.
 
 ---
 
@@ -141,7 +149,7 @@ docker push YOUR_USERNAME/notesynth:$VERSION
 For easier local development:
 
 ```bash
-export GEMINI_API_KEY=your_api_key_here
+# Optional: export ANTHROPIC_API_KEY / GROQ_API_KEY / GEMINI_API_KEY for server-wide keys
 docker-compose up --build
 
 # Run in background

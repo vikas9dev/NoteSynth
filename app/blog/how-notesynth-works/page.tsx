@@ -42,7 +42,7 @@ export default function HowNoteSynthWorks() {
                     </p>
                 </div>
 
-                {/* The 5-Step Process */}
+                {/* The 6-Step Process */}
                 <section className="mb-12">
                     <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-8 text-center">The 5-Step Process</h2>
 
@@ -58,12 +58,13 @@ export default function HowNoteSynthWorks() {
                                     <h3 className="text-xl font-bold text-gray-900 dark:text-white">Authentication</h3>
                                 </div>
                                 <p className="text-gray-600 dark:text-gray-300">
-                                    When you paste your Udemy cookie, NoteSynth uses it to access the Udemy API on your behalf.
-                                    This is the same cookie your browser uses when you watch courses—no password required.
+                                    NoteSynth uses your Udemy cookie to access the Udemy API on your behalf. When you run NoteSynth on
+                                    your own computer, it finds the cookie in your browser and fills it in for you; otherwise you paste it once.
+                                    It&apos;s the same cookie your browser uses when you watch courses—no password required.
                                 </p>
                                 <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800">
                                     <p className="text-sm text-blue-700 dark:text-blue-300">
-                                        📝 <strong>Note:</strong> Your cookie is stored only in your browser&apos;s local storage. It never leaves your device except to make requests directly to Udemy.
+                                        📝 <strong>Note:</strong> Your cookie is stored in your browser&apos;s local storage. It is sent only to the NoteSynth server you are using, which uses it to call Udemy.
                                     </p>
                                 </div>
                             </div>
@@ -136,6 +137,10 @@ export default function HowNoteSynthWorks() {
                                         <p className="font-semibold text-gray-900 dark:text-white text-sm mb-1">Output Format</p>
                                         <p className="text-gray-600 dark:text-gray-400 text-xs">Choose between individual files per chapter or combined files with Table of Contents.</p>
                                     </div>
+                                    <div className="p-3 bg-pink-50 dark:bg-pink-900/20 rounded-lg sm:col-span-2">
+                                        <p className="font-semibold text-gray-900 dark:text-white text-sm mb-1">AI Provider &amp; Keys</p>
+                                        <p className="text-gray-600 dark:text-gray-400 text-xs">Claude Code is detected automatically when it&apos;s installed. Otherwise paste a Claude, Groq or Gemini API key. Keys are saved in your browser, so there&apos;s no config file to edit.</p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -151,13 +156,13 @@ export default function HowNoteSynthWorks() {
                                     <h3 className="text-xl font-bold text-gray-900 dark:text-white">Caption Extraction & AI Processing</h3>
                                 </div>
                                 <p className="text-gray-600 dark:text-gray-300 mb-4">
-                                    This is where the magic happens! For each selected lecture:
+                                    This is where the magic happens! For each selected lecture (step 3 only runs in AI notes mode; the default Captions mode stops after step 2):
                                 </p>
                                 <div className="space-y-3 mb-4">
                                     {[
                                         { num: '1', text: 'Caption Fetch - NoteSynth retrieves the English captions from Udemy' },
                                         { num: '2', text: 'VTT Parsing - The raw caption file is cleaned up, removing timestamps' },
-                                        { num: '3', text: 'AI Enhancement - The transcript is sent to Groq or Gemini' },
+                                        { num: '3', text: 'AI Enhancement (optional) - The transcript is sent to Claude (Claude Code CLI or API key), Groq or Gemini' },
                                     ].map((item, i) => (
                                         <div key={i} className="flex items-start gap-3">
                                             <span className="w-6 h-6 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center text-purple-600 dark:text-purple-400 text-sm font-bold flex-shrink-0">
@@ -238,8 +243,9 @@ def example():
                            │
                            ▼
                     ┌─────────────┐
-                    │  AI Service │
-                    │ (Groq/Gemini)│
+                    │ AI (optional)│
+                    │Claude / Groq │
+                    │   / Gemini   │
                     └─────────────┘`}
                             </pre>
                         </div>
@@ -247,9 +253,9 @@ def example():
                         <h4 className="font-semibold text-gray-900 dark:text-white mb-3">Key Technologies:</h4>
                         <div className="grid sm:grid-cols-2 gap-3">
                             {[
-                                { label: 'Frontend', value: 'Next.js 15 with React' },
+                                { label: 'Frontend', value: 'Next.js 16 with React 19' },
                                 { label: 'Styling', value: 'Tailwind CSS with glassmorphism' },
-                                { label: 'AI', value: 'Groq (Llama 3.3) & Gemini 1.5 Flash' },
+                                { label: 'AI (optional)', value: 'Claude (Code CLI or API), Groq, Gemini' },
                                 { label: 'ZIP Generation', value: 'JSZip library' },
                             ].map((item, i) => (
                                 <div key={i} className="flex items-center gap-2 p-3 bg-gray-50 dark:bg-slate-700/50 rounded-lg">
@@ -272,22 +278,26 @@ def example():
 
                     <div className="grid md:grid-cols-2 gap-6">
                         <div className="glass-card rounded-2xl p-6">
-                            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-3">⚡ Parallel Processing</h3>
+                            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-3">⚡ Fast by Default</h3>
                             <p className="text-gray-600 dark:text-gray-300 text-sm mb-3">
-                                Instead of processing lectures one-by-one, we use concurrent requests with intelligent rate limiting:
+                                Lectures are processed one after another, with live progress for each:
                             </p>
                             <div className="space-y-2">
-                                <div className="flex justify-between p-2 bg-gray-50 dark:bg-slate-700/50 rounded-lg text-sm">
-                                    <span className="text-gray-600 dark:text-gray-400">Groq</span>
-                                    <span className="text-gray-900 dark:text-white font-medium">3 concurrent, 2s interval</span>
+                                <div className="flex justify-between gap-3 p-2 bg-gray-50 dark:bg-slate-700/50 rounded-lg text-sm">
+                                    <span className="text-gray-600 dark:text-gray-400">Captions (default)</span>
+                                    <span className="text-gray-900 dark:text-white font-medium text-right">About a second per lecture</span>
                                 </div>
-                                <div className="flex justify-between p-2 bg-gray-50 dark:bg-slate-700/50 rounded-lg text-sm">
-                                    <span className="text-gray-600 dark:text-gray-400">Gemini</span>
-                                    <span className="text-gray-900 dark:text-white font-medium">5 concurrent, 1s interval</span>
+                                <div className="flex justify-between gap-3 p-2 bg-gray-50 dark:bg-slate-700/50 rounded-lg text-sm">
+                                    <span className="text-gray-600 dark:text-gray-400">AI notes</span>
+                                    <span className="text-gray-900 dark:text-white font-medium text-right">Depends on the provider and lecture length</span>
+                                </div>
+                                <div className="flex justify-between gap-3 p-2 bg-gray-50 dark:bg-slate-700/50 rounded-lg text-sm">
+                                    <span className="text-gray-600 dark:text-gray-400">Groq / Gemini</span>
+                                    <span className="text-gray-900 dark:text-white font-medium text-right">Requests spaced 4s / 1s apart for free tiers</span>
                                 </div>
                             </div>
                             <p className="text-green-600 dark:text-green-400 text-sm mt-3 font-medium">
-                                10 lectures: ~20 seconds (vs 50+ seconds)
+                                Course structure is fetched once and reused for every lecture.
                             </p>
                         </div>
 
@@ -307,7 +317,11 @@ def example():
                                 </li>
                                 <li className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
                                     <CheckCircleIcon className="h-4 w-4 text-green-500" />
-                                    Falls back to alternate AI provider
+                                    Falls back to the next AI provider (Claude → Groq → Gemini)
+                                </li>
+                                <li className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+                                    <CheckCircleIcon className="h-4 w-4 text-green-500" />
+                                    Keeps the raw captions if every provider fails
                                 </li>
                             </ul>
                         </div>
@@ -342,9 +356,14 @@ def example():
                                         <td className="py-3 px-4">Until you clear it</td>
                                     </tr>
                                     <tr className="border-b border-gray-100 dark:border-slate-800">
-                                        <td className="py-3 px-4">Course Data</td>
-                                        <td className="py-3 px-4">Browser memory</td>
-                                        <td className="py-3 px-4">Current session only</td>
+                                        <td className="py-3 px-4">Course List &amp; History</td>
+                                        <td className="py-3 px-4">Browser localStorage</td>
+                                        <td className="py-3 px-4">Until you clear it</td>
+                                    </tr>
+                                    <tr className="border-b border-gray-100 dark:border-slate-800">
+                                        <td className="py-3 px-4">AI API Keys (optional)</td>
+                                        <td className="py-3 px-4">Browser localStorage</td>
+                                        <td className="py-3 px-4">Until you clear them in Settings</td>
                                     </tr>
                                     <tr>
                                         <td className="py-3 px-4">Generated Notes</td>
@@ -357,7 +376,7 @@ def example():
 
                         <div className="mt-6 p-4 bg-red-50 dark:bg-red-900/20 rounded-xl border border-red-200 dark:border-red-800">
                             <p className="text-sm text-red-700 dark:text-red-300">
-                                <strong>We never store:</strong> Your cookies on our servers, your course content, your generated notes, or any personal information.
+                                <strong>The server never stores:</strong> your cookie, your API keys, your course content, or your generated notes. Server logs record progress only, never cookies or keys.
                             </p>
                         </div>
                     </div>

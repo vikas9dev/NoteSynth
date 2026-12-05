@@ -5,6 +5,13 @@ export interface NoteSynthSettings {
     customPrompt: string;
     outputFormat: 'file-per-chapter' | 'file-per-section';
     downloadContentType: 'ai-notes' | 'captions-only';
+    /** AI provider for AI notes: Claude (CLI or API key) or Groq/Gemini. */
+    aiProvider: 'claude' | 'groq-gemini';
+    /** Optional Claude API key, used when the Claude Code CLI is not available. Stored in this browser only. */
+    anthropicApiKey: string;
+    /** Optional Groq / Gemini API keys. Stored in this browser only. */
+    groqApiKey: string;
+    geminiApiKey: string;
 }
 
 // Default prompt template
@@ -36,6 +43,10 @@ export const DEFAULT_SETTINGS: NoteSynthSettings = {
     customPrompt: DEFAULT_PROMPT,
     outputFormat: 'file-per-chapter',
     downloadContentType: 'captions-only',
+    aiProvider: 'claude',
+    anthropicApiKey: '',
+    groqApiKey: '',
+    geminiApiKey: '',
 };
 
 const SETTINGS_KEY = 'notesynth_settings';
@@ -100,6 +111,10 @@ export function getSettings(): NoteSynthSettings {
             downloadContentType: parsed.downloadContentType === 'ai-notes'
                 ? 'ai-notes'
                 : 'captions-only',
+            aiProvider: parsed.aiProvider === 'groq-gemini' ? 'groq-gemini' : 'claude',
+            anthropicApiKey: typeof parsed.anthropicApiKey === 'string' ? parsed.anthropicApiKey.trim() : '',
+            groqApiKey: typeof parsed.groqApiKey === 'string' ? parsed.groqApiKey.trim() : '',
+            geminiApiKey: typeof parsed.geminiApiKey === 'string' ? parsed.geminiApiKey.trim() : '',
         };
     } catch {
         console.error('Failed to parse settings from localStorage');
@@ -126,6 +141,10 @@ export function saveSettings(settings: NoteSynthSettings): { success: boolean; e
             customPrompt: settings.customPrompt, // Store original for editing
             outputFormat: settings.outputFormat,
             downloadContentType: settings.downloadContentType,
+            aiProvider: settings.aiProvider,
+            anthropicApiKey: settings.anthropicApiKey.trim(),
+            groqApiKey: settings.groqApiKey.trim(),
+            geminiApiKey: settings.geminiApiKey.trim(),
         };
 
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(toSave));

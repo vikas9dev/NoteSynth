@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import BlogFigure from '../../components/BlogFigure';
 import { ArrowLeftIcon, ClockIcon, CalendarIcon, AdjustmentsHorizontalIcon, CommandLineIcon, DocumentDuplicateIcon, ShieldCheckIcon, BoltIcon } from '@heroicons/react/24/outline';
 
 export default function NewFeaturesCustomization() {
@@ -87,14 +88,14 @@ export default function NewFeaturesCustomization() {
                     <div className="glass-card rounded-2xl p-6 border-l-4 border-amber-500">
                         <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-3">⚡ Lightning Fast Downloads</h3>
                         <p className="text-gray-600 dark:text-gray-300 mb-4">
-                            Need notes instantly? The new <strong>Captions Only</strong> mode skips the AI processing entirely.
+                            Need notes instantly? <strong>Captions Only</strong> mode skips the AI processing entirely, and it is now the <strong>default</strong> download mode. Switch to AI notes any time in Settings.
                         </p>
                         <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400 mb-4">
                             <li className="flex items-center gap-2">
                                 <span className="text-green-500">✓</span> Instant downloads (no waiting for AI)
                             </li>
                             <li className="flex items-center gap-2">
-                                <span className="text-green-500">✓</span> Saves your AI API quota
+                                <span className="text-green-500">✓</span> No API key or AI quota needed
                             </li>
                             <li className="flex items-center gap-2">
                                 <span className="text-green-500">✓</span> Perfect for use with <strong>Cursor</strong>, <strong>Antigravity</strong>, or <strong>ChatGPT</strong>
@@ -141,6 +142,13 @@ export default function NewFeaturesCustomization() {
                             </div>
                         </div>
                     </div>
+                    <BlogFigure
+                        src="/img/settings-output-format.png"
+                        alt="NoteSynth Settings page, Output Format tab, with 'One file per chapter' selected as the default and 'One file per section' as the alternative, each showing an example folder layout"
+                        width={921}
+                        height={853}
+                        caption="Choose the output format in Settings → Output Format."
+                    />
                 </section>
 
                 {/* Feature 3: Smart Persistence */}
