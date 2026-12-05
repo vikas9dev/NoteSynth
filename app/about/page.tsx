@@ -131,7 +131,7 @@ export default function AboutPage() {
                     <ul className="grid sm:grid-cols-2 gap-4">
                         {[
                             { name: 'Udemy courses', href: '/', text: 'Whole courses, chapters or single lectures, as one organized ZIP.' },
-                            { name: 'YouTube videos', href: '/youtube', text: 'Paste a link to any public video with captions and get one Markdown file.' },
+                            { name: 'YouTube videos & playlists', href: '/youtube', text: 'Paste a video link for one Markdown file, or a playlist link to pick videos and get one ZIP.' },
                         ].map((src) => (
                             <li key={src.name}>
                                 <Link href={src.href} className="block h-full glass-card rounded-2xl p-5 hover:shadow-lg transition-shadow">
@@ -161,7 +161,7 @@ export default function AboutPage() {
                     </ol>
                     <p className="text-sm text-gray-600 dark:text-gray-400 mt-4">
                         For YouTube, open <Link href="/youtube" className="text-indigo-600 dark:text-indigo-400 hover:underline">YouTube</Link> in the header,
-                        paste a video link and click Download Captions. No cookie or account is needed.
+                        paste a video link and click Download Captions, or a playlist link and click Load Playlist to pick videos. No cookie or account is needed.
                     </p>
                 </section>
 

@@ -10,53 +10,69 @@ import {
     ExclamationTriangleIcon,
     DocumentTextIcon,
     SparklesIcon,
+    QueueListIcon,
 } from '@heroicons/react/24/outline';
 import { getSettings, generationHeaders } from '../utils/settings';
+import { classifyYouTubeInput, downloadBlob, safeFileName } from '../utils/youtubeClient';
 import type { YoutubeNotesResponse } from '../api/youtube/notes/route';
+import type { YoutubePlaylistResponse } from '../api/youtube/playlist/route';
+import PlaylistPicker from './PlaylistPicker';
 
-function looksLikeYouTubeUrl(value: string): boolean {
-    return /(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(value) || /^[A-Za-z0-9_-]{11}$/.test(value.trim());
-}
-
-function toFileName(title: string): string {
-    const base = title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/\s+/g, '-').toLowerCase().slice(0, 80).replace(/-+$/, '');
-    return `${base || 'youtube-notes'}.md`;
-}
-
-function download(content: string, fileName: string) {
-    const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-}
+const toFileName = (title: string) => `${safeFileName(title, 'youtube-notes')}.md`;
+const download = (content: string, fileName: string) =>
+    downloadBlob(new Blob([content], { type: 'text/markdown;charset=utf-8' }), fileName);
 
 export default function YouTubePage() {
     const [url, setUrl] = useState('');
     const [title, setTitle] = useState('');
     const [captionsOnly, setCaptionsOnly] = useState(true);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState<false | 'video' | 'playlist'>(false);
     const [error, setError] = useState<string | null>(null);
     const [result, setResult] = useState<YoutubeNotesResponse | null>(null);
+    const [playlist, setPlaylist] = useState<YoutubePlaylistResponse | null>(null);
+    const input = classifyYouTubeInput(url);
 
     // Read the saved mode after mount to avoid a hydration mismatch.
     useEffect(() => {
         setCaptionsOnly(getSettings().downloadContentType === 'captions-only');
     }, []);
 
+    const loadPlaylist = async (source: string) => {
+        setLoading('playlist');
+        setError(null);
+        setResult(null);
+        setPlaylist(null);
+        try {
+            const response = await fetch('/api/youtube/playlist', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: source.trim() }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Could not load this playlist.');
+            setPlaylist(data as YoutubePlaylistResponse);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not load this playlist.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!looksLikeYouTubeUrl(url)) {
-            setError('Please enter a YouTube video URL, for example https://www.youtube.com/watch?v=…');
+        if (input.kind === 'invalid') {
+            setError('Please enter a YouTube video or playlist URL, for example https://www.youtube.com/watch?v=… or https://www.youtube.com/playlist?list=…');
+            return;
+        }
+        if (input.kind === 'playlist') {
+            await loadPlaylist(url);
             return;
         }
 
-        setLoading(true);
+        setLoading('video');
         setError(null);
         setResult(null);
+        setPlaylist(null);
         try {
             const settings = getSettings();
             const response = await fetch('/api/youtube/notes', {
@@ -77,7 +93,8 @@ export default function YouTubePage() {
         }
     };
 
-    const actionLabel = captionsOnly ? 'Download Captions' : 'Generate Notes';
+    const isPlaylist = input.kind === 'playlist';
+    const actionLabel = isPlaylist ? 'Load Playlist' : captionsOnly ? 'Download Captions' : 'Generate Notes';
 
     return (
         <div className="py-12">
@@ -88,7 +105,7 @@ export default function YouTubePage() {
                     <h1 className="text-3xl md:text-4xl font-extrabold gradient-text">YouTube Notes</h1>
                 </div>
                 <p className="text-gray-600 dark:text-gray-400 text-lg max-w-[42rem] mx-auto">
-                    Paste a YouTube video link to download its captions as Markdown, or turn them into structured study notes with AI.
+                    Paste a YouTube video or playlist link to download captions as Markdown, or turn them into structured study notes with AI.
                 </p>
             </div>
 
@@ -106,20 +123,34 @@ export default function YouTubePage() {
 
                 <div>
                     <label htmlFor="youtube-url" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                        YouTube video URL
+                        YouTube video or playlist URL
                     </label>
                     <input
                         id="youtube-url"
                         type="text"
                         inputMode="url"
                         value={url}
-                        onChange={(e) => { setUrl(e.target.value); setError(null); }}
-                        placeholder="https://www.youtube.com/watch?v=… or https://youtu.be/…"
+                        onChange={(e) => { setUrl(e.target.value); setError(null); setPlaylist(null); }}
+                        placeholder="https://www.youtube.com/watch?v=… or https://www.youtube.com/playlist?list=…"
                         required
                         className="w-full border-2 border-gray-200 dark:border-slate-700 rounded-xl p-3 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900 outline-none"
                     />
+                    {input.kind === 'video' && input.hasPlaylist && (
+                        <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+                            This video is part of a playlist.{' '}
+                            <button
+                                type="button"
+                                onClick={() => loadPlaylist(url)}
+                                disabled={loading !== false}
+                                className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-50"
+                            >
+                                Choose videos from the playlist instead
+                            </button>
+                        </p>
+                    )}
                 </div>
 
+                {!isPlaylist && (
                 <div>
                     <label htmlFor="youtube-title" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
                         Title <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
@@ -133,10 +164,11 @@ export default function YouTubePage() {
                         className="w-full border-2 border-gray-200 dark:border-slate-700 rounded-xl p-3 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900 outline-none"
                     />
                 </div>
+                )}
 
                 <button
                     type="submit"
-                    disabled={loading || !url.trim()}
+                    disabled={loading !== false || !url.trim()}
                     className="btn-gradient w-full sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                 >
                     <span className="flex items-center justify-center gap-2">
@@ -146,11 +178,11 @@ export default function YouTubePage() {
                                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                 </svg>
-                                <span>{captionsOnly ? 'Fetching captions…' : 'Generating notes… (this can take a minute)'}</span>
+                                <span>{loading === 'playlist' ? 'Loading playlist…' : captionsOnly ? 'Fetching captions…' : 'Generating notes… (this can take a minute)'}</span>
                             </>
                         ) : (
                             <>
-                                {captionsOnly ? <ArrowDownTrayIcon className="h-5 w-5" aria-hidden="true" /> : <SparklesIcon className="h-5 w-5" aria-hidden="true" />}
+                                {isPlaylist ? <QueueListIcon className="h-5 w-5" aria-hidden="true" /> : captionsOnly ? <ArrowDownTrayIcon className="h-5 w-5" aria-hidden="true" /> : <SparklesIcon className="h-5 w-5" aria-hidden="true" />}
                                 <span>{actionLabel}</span>
                             </>
                         )}
@@ -202,8 +234,10 @@ export default function YouTubePage() {
                 )}
             </form>
 
+            {playlist && <PlaylistPicker key={playlist.playlistId} playlist={playlist} captionsOnly={captionsOnly} />}
+
             <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6 max-w-[42rem] mx-auto">
-                Works with any public video that has captions (including auto-generated ones). Uses the same mode and AI settings as Udemy downloads.
+                Works with any public or unlisted video or playlist that has captions (including auto-generated ones). Playlists download as one ZIP. Uses the same mode and AI settings as Udemy downloads.
             </p>
         </div>
     );

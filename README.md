@@ -115,11 +115,17 @@ NoteSynth is built to handle the aggressive rate limits of free-tier Groq and Ge
 
 ---
 
-## ▶️ YouTube Videos
+## ▶️ YouTube Videos and Playlists
 
-Open **YouTube** in the header, paste a video link (`youtube.com/watch?v=…`, `youtu.be/…`, Shorts, embeds and live links all work) and click **Download Captions**. You get one Markdown file named after the video.
+Open **YouTube** in the header and paste a link.
 
-- Works with any public video that has captions, including auto-generated ones.
+- **A video** (`youtube.com/watch?v=…`, `youtu.be/…`, Shorts, embeds and live links all work): click **Download Captions** to get one Markdown file named after the video.
+- **A playlist** (`youtube.com/playlist?list=…`): click **Load Playlist** to see its videos, tick the ones you want (all are selected by default) and download them as one ZIP, one Markdown file per video, numbered in playlist order. If you paste a video opened from a playlist, the page offers to load the whole playlist instead.
+
+Good to know:
+
+- Works with any public or unlisted video or playlist that has captions, including auto-generated ones. Playlists list up to 500 videos.
+- Videos are fetched one at a time with a short pause, so YouTube doesn't rate-limit you. In AI notes mode each video takes about 20–60 seconds.
 - Uses the same mode as Udemy: raw captions by default, or AI notes when **AI Transformed Notes** is selected in Settings (same providers and keys).
 - No YouTube account or API key is needed.
 
@@ -128,7 +134,7 @@ Open **YouTube** in the header, paste a video link (`youtube.com/watch?v=…`, `
 ## ✨ Features
 
 - 📝 **Captions by Default**: Raw lecture captions as Markdown — no API key or AI credits needed
-- ▶️ **YouTube Videos**: Paste a link to get any captioned video as Markdown or AI notes
+- ▶️ **YouTube Videos and Playlists**: Paste a video link for one file, or a playlist link to pick videos and get one ZIP
 - 🍪 **Automatic Cookie Detection**: On local runs, your Udemy login is found in your browser and filled in for you
 - 🤖 **Optional AI Notes**: Claude (auto-detected Claude Code CLI, or an API key), Groq or Gemini, with your own custom prompt
 - 📚 **Organized Output**: ZIP files structured by chapters and lecture indices; choose **Chapter-based** or **Section-based** files
