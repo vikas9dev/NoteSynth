@@ -6,12 +6,20 @@ import { BookOpenIcon, ClockIcon, ArrowRightIcon } from '@heroicons/react/24/out
 // Blog metadata - in a real app this would come from a CMS or file system
 const blogs = [
     {
+        slug: 'youtube-videos-and-playlists',
+        title: 'Notes from YouTube Videos and Playlists',
+        description: 'Paste a YouTube link to get its captions as Markdown, or a playlist link to pick videos and download them all as one ZIP. Works in captions or AI notes mode, with no YouTube account or API key.',
+        readTime: '5 min',
+        date: 'December 2026',
+        featured: true,
+    },
+    {
         slug: 'claude-integration',
         title: 'AI Notes with Claude: Claude Code CLI or API Key',
         description: 'Claude is now the default AI for notes. Already use Claude Code? NoteSynth detects it automatically, no key needed. Otherwise paste a Claude API key in Settings. Here is how both work and which to pick.',
         readTime: '6 min',
         date: 'December 2026',
-        featured: true,
+        featured: false,
     },
     {
         slug: 'automatic-cookie-detection',
