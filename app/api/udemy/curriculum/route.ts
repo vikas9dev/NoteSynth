@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { fetchCurriculum, isValidUdemyId, UdemyError } from '../../../utils/udemy';
 
 export async function POST(request: Request) {
   try {
@@ -11,35 +12,24 @@ export async function POST(request: Request) {
       );
     }
 
-    const response = await fetch(
-      `https://www.udemy.com/api-2.0/courses/${courseId}/subscriber-curriculum-items?curriculum_types=chapter,lecture&page_size=1000&fields[lecture]=title,object_index&fields[chapter]=title,object_index`,
-      {
-        headers: {
-          Cookie: cookie,
-          'Content-Type': 'application/json',
-        },
-      }
-    );
-
-    if (!response.ok) {
-      if (response.status === 403) {
-        return NextResponse.json(
-          { error: 'Invalid cookie' },
-          { status: 401 }
-        );
-      }
-      return NextResponse.json(
-        { error: 'Failed to fetch curriculum' },
-        { status: response.status }
-      );
+    const id = String(courseId);
+    if (!isValidUdemyId(id)) {
+      return NextResponse.json({ error: 'Invalid course ID' }, { status: 400 });
     }
 
-    const data = await response.json();
-    return NextResponse.json(data);
-  } catch {
+    // Every page of the curriculum, with a default chapter for leading lectures.
+    const { results } = await fetchCurriculum(id, cookie);
+    return NextResponse.json({ count: results.length, next: null, previous: null, results });
+  } catch (error) {
+    if (error instanceof UdemyError) {
+      return NextResponse.json(
+        { error: error.status === 401 ? 'Invalid cookie' : 'Failed to fetch curriculum' },
+        { status: error.status }
+      );
+    }
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
     );
   }
-} 
+}

@@ -41,7 +41,7 @@ export function detectClaudeCli(): Promise<ClaudeCliStatus> {
   if (cliCache && Date.now() - cliCache.at < CLI_CACHE_MS) return Promise.resolve(cliCache.status);
 
   return new Promise((resolve) => {
-    execFile(CLI_PATH, ['--version'], { timeout: 10000 }, (err, stdout) => {
+    execFile(/*turbopackIgnore: true*/ CLI_PATH, ['--version'], { timeout: 10000 }, (err, stdout) => {
       const status: ClaudeCliStatus = err
         ? { available: false }
         : { available: true, version: stdout.trim().split(/\s+/)[0] || undefined };
@@ -69,7 +69,7 @@ export async function generateWithClaudeCli(prompt: string): Promise<string> {
   try {
     const stdout = await new Promise<string>((resolve, reject) => {
       const child = spawn(
-        CLI_PATH,
+        /*turbopackIgnore: true*/ CLI_PATH,
         ['-p', '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--no-session-persistence'],
         { cwd: workDir, stdio: ['pipe', 'pipe', 'pipe'] },
       );

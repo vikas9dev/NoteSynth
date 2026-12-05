@@ -43,6 +43,8 @@ npm run dev
 
 Open http://localhost:3000. Running locally also enables **automatic Udemy cookie detection** and the **Claude Code CLI** for AI notes.
 
+`npm run dev` and `npm start` listen on `127.0.0.1` only, so other devices on your network can't reach the server. Those two features act with your own browser login and Claude account. To open NoteSynth to your network (`npm run dev -- -H 0.0.0.0`), also set `LOCAL_FEATURES=false` to turn them off; never expose them beyond your machine. The Docker image sets `LOCAL_FEATURES=false` for you.
+
 ---
 
 ## 📝 Mode 1: Captions (Default)
