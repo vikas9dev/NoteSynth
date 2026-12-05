@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { ClockIcon, TrashIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
 import { GenerationSession } from '../types/progress';
-import { getHistory, clearHistory } from '../utils/history';
+import { getHistory, clearHistory, succeededLectureCount } from '../utils/history';
 import ProgressTable from '../components/ProgressTable';
 
 export default function HistoryPage() {
@@ -50,6 +50,8 @@ export default function HistoryPage() {
             setExpandedIds(new Set([sessions[0].id]));
         }
     };
+
+    const lecturesDone = history.reduce((acc, s) => acc + succeededLectureCount(s), 0);
 
     if (isLoading) {
         return (
@@ -108,9 +110,9 @@ export default function HistoryPage() {
                             </span>
                             <span className="flex items-center gap-1">
                                 <span className="font-medium text-gray-900 dark:text-white">
-                                    {history.reduce((acc, s) => acc + s.lectures.filter(l => l.llmStatus === 'done').length, 0)}
+                                    {lecturesDone}
                                 </span>
-                                lecture{history.reduce((acc, s) => acc + s.lectures.filter(l => l.llmStatus === 'done').length, 0) !== 1 ? 's' : ''} generated
+                                lecture{lecturesDone !== 1 ? 's' : ''} downloaded
                             </span>
                         </div>
                     )}

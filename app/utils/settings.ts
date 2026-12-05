@@ -1,6 +1,8 @@
 // Settings utility for NoteSynth
 // Handles localStorage persistence and prompt sanitization
 
+import { storageGet, storageRemove, storageSet } from './storage';
+
 export interface NoteSynthSettings {
     customPrompt: string;
     outputFormat: 'file-per-chapter' | 'file-per-section';
@@ -95,7 +97,7 @@ export function getSettings(): NoteSynthSettings {
     }
 
     try {
-        const stored = localStorage.getItem(SETTINGS_KEY);
+        const stored = storageGet(SETTINGS_KEY);
         if (!stored) {
             return DEFAULT_SETTINGS;
         }
@@ -147,7 +149,9 @@ export function saveSettings(settings: NoteSynthSettings): { success: boolean; e
             geminiApiKey: settings.geminiApiKey.trim(),
         };
 
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(toSave));
+        if (!storageSet(SETTINGS_KEY, JSON.stringify(toSave))) {
+            return { success: false, error: 'Your browser blocked saving settings (storage is full or disabled)' };
+        }
         return { success: true };
     } catch {
         return { success: false, error: 'Failed to save settings to localStorage' };
@@ -155,19 +159,15 @@ export function saveSettings(settings: NoteSynthSettings): { success: boolean; e
 }
 
 /**
- * Reset settings to defaults
+ * Reset settings to defaults, keeping any saved API keys.
+ * Returns the settings now in effect.
  */
-export function resetSettings(): void {
-    if (typeof window === 'undefined') return;
-    localStorage.removeItem(SETTINGS_KEY);
-}
-
-/**
- * Get the prompt with transcript inserted
- */
-export function getPromptWithTranscript(transcript: string, customPrompt?: string): string {
-    const prompt = customPrompt || getSettings().customPrompt;
-    return prompt.replace('{{TRANSCRIPT}}', transcript);
+export function resetSettings(): NoteSynthSettings {
+    const { anthropicApiKey, groqApiKey, geminiApiKey } = getSettings();
+    storageRemove(SETTINGS_KEY);
+    const kept: NoteSynthSettings = { ...DEFAULT_SETTINGS, anthropicApiKey, groqApiKey, geminiApiKey };
+    if (anthropicApiKey || groqApiKey || geminiApiKey) saveSettings(kept);
+    return kept;
 }
 
 /**
@@ -176,8 +176,6 @@ export function getPromptWithTranscript(transcript: string, customPrompt?: strin
  */
 export function generationHeaders(settings: NoteSynthSettings): Record<string, string> {
     const headers: Record<string, string> = {
-        // Base64 so Unicode in the prompt survives HTTP headers.
-        'X-Custom-Prompt-Encoded': btoa(unescape(encodeURIComponent(settings.customPrompt))),
         'X-Download-Content-Type': settings.downloadContentType,
     };
     if (settings.downloadContentType === 'ai-notes') {
@@ -187,4 +185,12 @@ export function generationHeaders(settings: NoteSynthSettings): Record<string, s
         if (settings.geminiApiKey) headers['X-Gemini-Api-Key'] = settings.geminiApiKey;
     }
     return headers;
+}
+
+/**
+ * Request body fields for generation. The prompt goes in the body, not a header:
+ * a long prompt can push the headers past the server's 16 KB limit (HTTP 431).
+ */
+export function generationBody(settings: NoteSynthSettings): { customPrompt?: string } {
+    return settings.downloadContentType === 'ai-notes' ? { customPrompt: settings.customPrompt } : {};
 }

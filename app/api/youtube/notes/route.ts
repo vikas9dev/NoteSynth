@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createLogger } from '../../../utils/logger';
 import { isLocalRequest } from '../../../utils/localRequest';
-import { generateStructuredNotes, type AiOptions } from '../../../utils/llmService';
+import { generateStructuredNotes, readCustomPrompt, type AiOptions } from '../../../utils/llmService';
 import {
   captionsToMarkdown,
   captionsToText,
@@ -29,12 +29,12 @@ export interface YoutubeNotesResponse {
 }
 
 /**
- * POST { url, title? } -> Markdown for one YouTube video.
- * Same headers as the Udemy flow: X-Download-Content-Type, X-AI-Provider,
- * X-Custom-Prompt-Encoded and the optional API key headers.
+ * POST { url, title?, customPrompt? } -> Markdown for one YouTube video.
+ * Same headers as the Udemy flow: X-Download-Content-Type, X-AI-Provider
+ * and the optional API key headers.
  */
 export async function POST(request: Request) {
-  let body: { url?: unknown; title?: unknown };
+  let body: { url?: unknown; title?: unknown; customPrompt?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -47,16 +47,13 @@ export async function POST(request: Request) {
   }
 
   const skipAI = request.headers.get('X-Download-Content-Type') !== 'ai-notes';
-  let customPrompt: string | undefined;
-  const encodedPrompt = request.headers.get('X-Custom-Prompt-Encoded');
-  if (encodedPrompt) {
-    try {
-      customPrompt = decodeURIComponent(escape(atob(encodedPrompt)));
-    } catch (error) {
-      log.warn('Failed to decode custom prompt', { error });
-    }
+  // The prompt travels in the body: as a header it can exceed the 16 KB header limit (HTTP 431).
+  const { prompt: customPrompt, error: promptError } = skipAI ? {} : readCustomPrompt(body.customPrompt);
+  if (promptError) {
+    return NextResponse.json({ error: promptError }, { status: 400 });
   }
   const aiOptions: AiOptions = {
+    signal: request.signal,
     provider: request.headers.get('X-AI-Provider') === 'groq-gemini' ? 'groq-gemini' : 'claude',
     allowClaudeCli: isLocalRequest(request),
     anthropicApiKey: request.headers.get('X-Anthropic-Api-Key')?.trim() || undefined,

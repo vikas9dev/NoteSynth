@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
     PlayCircleIcon,
@@ -12,7 +12,7 @@ import {
     SparklesIcon,
     QueueListIcon,
 } from '@heroicons/react/24/outline';
-import { getSettings, generationHeaders } from '../utils/settings';
+import { getSettings, generationBody, generationHeaders } from '../utils/settings';
 import { classifyYouTubeInput, downloadBlob, safeFileName } from '../utils/youtubeClient';
 import type { YoutubeNotesResponse } from '../api/youtube/notes/route';
 import type { YoutubePlaylistResponse } from '../api/youtube/playlist/route';
@@ -30,7 +30,19 @@ export default function YouTubePage() {
     const [error, setError] = useState<string | null>(null);
     const [result, setResult] = useState<YoutubeNotesResponse | null>(null);
     const [playlist, setPlaylist] = useState<YoutubePlaylistResponse | null>(null);
+    // A playlist download is running: the URL box is locked so the picker can't vanish mid-run.
+    const [playlistRunning, setPlaylistRunning] = useState(false);
+    // Cancels an in-flight request when a new one starts or the page is left.
+    const requestRef = useRef<AbortController | null>(null);
     const input = classifyYouTubeInput(url);
+
+    useEffect(() => () => requestRef.current?.abort(), []);
+
+    const newRequest = () => {
+        requestRef.current?.abort();
+        requestRef.current = new AbortController();
+        return requestRef.current.signal;
+    };
 
     // Read the saved mode after mount to avoid a hydration mismatch.
     useEffect(() => {
@@ -42,19 +54,22 @@ export default function YouTubePage() {
         setError(null);
         setResult(null);
         setPlaylist(null);
+        const signal = newRequest();
         try {
             const response = await fetch('/api/youtube/playlist', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ url: source.trim() }),
+                signal,
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not load this playlist.');
             setPlaylist(data as YoutubePlaylistResponse);
         } catch (err) {
+            if (signal.aborted) return;
             setError(err instanceof Error ? err.message : 'Could not load this playlist.');
         } finally {
-            setLoading(false);
+            if (!signal.aborted) setLoading(false);
         }
     };
 
@@ -73,12 +88,14 @@ export default function YouTubePage() {
         setError(null);
         setResult(null);
         setPlaylist(null);
+        const signal = newRequest();
         try {
             const settings = getSettings();
             const response = await fetch('/api/youtube/notes', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...generationHeaders(settings) },
-                body: JSON.stringify({ url: url.trim(), title: title.trim() || undefined }),
+                body: JSON.stringify({ url: url.trim(), title: title.trim() || undefined, ...generationBody(settings) }),
+                signal,
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
@@ -87,9 +104,10 @@ export default function YouTubePage() {
             setResult(res);
             download(res.content, toFileName(res.title));
         } catch (err) {
+            if (signal.aborted) return;
             setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
         } finally {
-            setLoading(false);
+            if (!signal.aborted) setLoading(false);
         }
     };
 
@@ -133,15 +151,22 @@ export default function YouTubePage() {
                         onChange={(e) => { setUrl(e.target.value); setError(null); setPlaylist(null); }}
                         placeholder="https://www.youtube.com/watch?v=… or https://www.youtube.com/playlist?list=…"
                         required
+                        disabled={playlistRunning}
+                        aria-describedby={playlistRunning ? 'youtube-url-locked' : undefined}
                         className="w-full border-2 border-gray-200 dark:border-slate-700 rounded-xl p-3 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900 outline-none"
                     />
+                    {playlistRunning && (
+                        <p id="youtube-url-locked" className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                            Stop the playlist download below to change the link.
+                        </p>
+                    )}
                     {input.kind === 'video' && input.hasPlaylist && (
                         <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
                             This video is part of a playlist.{' '}
                             <button
                                 type="button"
                                 onClick={() => loadPlaylist(url)}
-                                disabled={loading !== false}
+                                disabled={loading !== false || playlistRunning}
                                 className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-50"
                             >
                                 Choose videos from the playlist instead
@@ -168,7 +193,7 @@ export default function YouTubePage() {
 
                 <button
                     type="submit"
-                    disabled={loading !== false || !url.trim()}
+                    disabled={loading !== false || playlistRunning || !url.trim()}
                     className="btn-gradient w-full sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                 >
                     <span className="flex items-center justify-center gap-2">
@@ -234,7 +259,14 @@ export default function YouTubePage() {
                 )}
             </form>
 
-            {playlist && <PlaylistPicker key={playlist.playlistId} playlist={playlist} captionsOnly={captionsOnly} />}
+            {playlist && (
+                <PlaylistPicker
+                    key={playlist.playlistId}
+                    playlist={playlist}
+                    captionsOnly={captionsOnly}
+                    onRunningChange={setPlaylistRunning}
+                />
+            )}
 
             <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6 max-w-[42rem] mx-auto">
                 Works with any public or unlisted video or playlist that has captions (including auto-generated ones). Playlists download as one ZIP. Uses the same mode and AI settings as Udemy downloads.
