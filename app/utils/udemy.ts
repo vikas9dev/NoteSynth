@@ -29,28 +29,96 @@ export interface CourseInfo {
   }>;
 }
 
+const UDEMY_API = 'https://www.udemy.com/api-2.0';
+const MAX_PAGES = 20;
+
+/** Udemy course and lecture IDs are numeric; anything else could steer the cookie to another API path. */
+export function isValidUdemyId(id: unknown): id is string {
+  return typeof id === 'string' && /^\d{1,12}$/.test(id);
+}
+
+export class UdemyError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+function udemyHeaders(cookie: string): HeadersInit {
+  return {
+    'Content-Type': 'application/json',
+    Cookie: cookie,
+    Accept: 'application/json, text/plain, */*',
+  };
+}
+
+/**
+ * Fetches every page of a Udemy API list, following `next` links (only on
+ * www.udemy.com, so the cookie never goes elsewhere). Stops after MAX_PAGES.
+ */
+export async function fetchAllPages<T>(
+  firstUrl: string,
+  cookie: string
+): Promise<{ results: T[]; count?: number; course?: { title?: string } }> {
+  const results: T[] = [];
+  let count: number | undefined;
+  let course: { title?: string } | undefined;
+  let url: string | null = firstUrl;
+  for (let page = 0; url && page < MAX_PAGES; page++) {
+    const response: Response = await fetch(url, { headers: udemyHeaders(cookie) });
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        throw new UdemyError('Invalid cookie', 401);
+      }
+      throw new UdemyError(
+        `Udemy request failed: ${response.status} ${response.statusText}`,
+        response.status === 404 ? 404 : 502
+      );
+    }
+    const data = await response.json();
+    results.push(...(Array.isArray(data.results) ? data.results : []));
+    count ??= typeof data.count === 'number' ? data.count : undefined;
+    course ??= data.course;
+    const next: unknown = data.next;
+    url = typeof next === 'string' && next.startsWith(`${UDEMY_API}/`) ? next : null;
+  }
+  return { results, count, course };
+}
+
+export interface CurriculumItem {
+  _class: string;
+  id: number;
+  title: string;
+  object_index: number;
+  [key: string]: unknown;
+}
+
+/**
+ * All chapters and lectures of a course, in order. Lectures that come before
+ * the first chapter are put under a default "Introduction" chapter so they
+ * aren't dropped.
+ */
+export async function fetchCurriculum(
+  courseId: string,
+  cookie: string
+): Promise<{ results: CurriculumItem[]; courseTitle?: string }> {
+  if (!isValidUdemyId(courseId)) throw new UdemyError('Invalid course ID', 400);
+  const { results, course } = await fetchAllPages<CurriculumItem>(
+    `${UDEMY_API}/courses/${courseId}/subscriber-curriculum-items?curriculum_types=chapter,lecture&page_size=1000&fields[lecture]=title,object_index&fields[chapter]=title,object_index`,
+    cookie
+  );
+  const items = results.filter((item) => item._class === 'chapter' || item._class === 'lecture');
+  if (items.length > 0 && items[0]._class !== 'chapter') {
+    items.unshift({ _class: 'chapter', id: 0, title: 'Introduction', object_index: 0 });
+  }
+  return { results: items, courseTitle: course?.title };
+}
+
 export async function getCourseInfo(courseId: string, cookie: string): Promise<CourseInfo | null> {
   try {
-    const response = await fetch(
-      `https://www.udemy.com/api-2.0/courses/${courseId}/subscriber-curriculum-items?curriculum_types=chapter,lecture&page_size=1000&fields[lecture]=title,object_index&fields[chapter]=title,object_index`,
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          'Cookie': cookie,
-          'Accept': 'application/json, text/plain, */*'
-        }
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch course info: ${response.statusText}`);
-    }
-
-    const data = await response.json();
-    const results = data.results || [];
+    const { results, courseTitle } = await fetchCurriculum(courseId, cookie);
 
     // Process the curriculum items to organize chapters and lectures
-    let currentChapter: { title: string; objectIndex: number; lectures: { id: string; title: string; objectIndex: number }[] } | null = null;
+    let currentChapter: CourseInfo['chapters'][number] | null = null;
     const chapters: CourseInfo['chapters'] = [];
 
     for (const item of results) {
@@ -71,7 +139,7 @@ export async function getCourseInfo(courseId: string, cookie: string): Promise<C
     }
 
     return {
-      title: data.course?.title || 'Udemy Course',
+      title: courseTitle || 'Udemy Course',
       chapters
     };
   } catch (error) {
@@ -90,6 +158,9 @@ export async function getLectureInfo(
   aiOptions?: AiOptions
 ): Promise<LectureInfo | null> {
   try {
+    if (!isValidUdemyId(courseId) || !isValidUdemyId(lectureId)) {
+      throw new Error('Invalid course or lecture ID');
+    }
     // Use pre-fetched course info if available, otherwise fetch it
     const courseInfo = preFetchedCourseInfo || await getCourseInfo(courseId, cookie);
     if (!courseInfo) {
@@ -116,14 +187,8 @@ export async function getLectureInfo(
 
     // Get the lecture captions
     const response = await fetch(
-      `https://www.udemy.com/api-2.0/users/me/subscribed-courses/${courseId}/lectures/${lectureId}/?fields[asset]=captions`,
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          'Cookie': cookie,
-          'Accept': 'application/json, text/plain, */*'
-        }
-      }
+      `${UDEMY_API}/users/me/subscribed-courses/${courseId}/lectures/${lectureId}/?fields[asset]=captions`,
+      { headers: udemyHeaders(cookie) }
     );
 
     if (!response.ok) {
