@@ -116,18 +116,24 @@ async function buildAndDownloadZip(
 }
 
 export default function GenerateProgress({ courseId, courseTitle, lectureIds, lecturePositions, onFinished, onClose }: GenerateProgressProps) {
-  const [progress, setProgress] = useState<Progress>({
-    progress: 0,
-    status: 'processing',
-    message: 'Starting...'
+  // Everything the run needs, read once when the panel mounts (always in the browser, after a click).
+  const [setup] = useState(() => {
+    const settings = getSettings();
+    const cookie = storageGet('udemyCookie');
+    const ids = lectureIds.map(id => id.toString());
+    const captionsOnly = settings.downloadContentType === 'captions-only';
+    const session = cookie ? createNewSession(courseId, courseTitle || `Course ${courseId}`, ids, captionsOnly) : null;
+    return { settings, cookie, ids, captionsOnly, session };
   });
-  const [runState, setRunState] = useState<RunState>('running');
-  const [currentSession, setCurrentSession] = useState<GenerationSession | null>(null);
+  const [progress, setProgress] = useState<Progress>(() => (setup.cookie
+    ? { progress: 0, status: 'processing', message: setup.captionsOnly ? 'Starting caption download...' : 'Starting note generation...' }
+    : { progress: 0, status: 'error', message: 'No Udemy cookie found. Please enter your cookie first.' }));
+  const [runState, setRunState] = useState<RunState>(setup.cookie ? 'running' : 'error');
+  const [currentSession, setCurrentSession] = useState<GenerationSession | null>(setup.session);
 
   const abortRef = useRef<AbortController | null>(null);
   // Lectures received so far, so a cancelled run can still download what finished.
   const bufferRef = useRef<Map<string, BufferedLecture>>(new Map());
-  const sessionIdRef = useRef<string | null>(null);
   const [partialDownloaded, setPartialDownloaded] = useState(false);
   const [finishedCount, setFinishedCount] = useState(0);
   const onFinishedRef = useRef(onFinished);
@@ -148,10 +154,10 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, le
   const handleDownloadFinished = async () => {
     try {
       const downloadedFilename = await buildAndDownloadZip(
-        Array.from(bufferRef.current.values()), lecturePositions ?? {}, courseId, courseTitle, getSettings().outputFormat);
+        Array.from(bufferRef.current.values()), lecturePositions ?? {}, courseId, courseTitle, setup.settings.outputFormat);
       setPartialDownloaded(true);
-      if (sessionIdRef.current) {
-        updateSession(sessionIdRef.current, { downloadedFilename });
+      if (setup.session) {
+        updateSession(setup.session.id, { downloadedFilename });
         setCurrentSession(prev => (prev ? { ...prev, downloadedFilename } : prev));
       }
     } catch (error) {
@@ -162,26 +168,16 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, le
 
   // One run per mount: the parent gives each run its own `key`, so these props don't change mid-run.
   useEffect(() => {
-    const ids = lectureIds.map(id => id.toString());
+    const { settings, cookie, ids, captionsOnly, session } = setup;
     const positions = lecturePositions ?? {};
-    const settings = getSettings();
-    const captionsOnly = settings.downloadContentType === 'captions-only';
-
     const finish = () => onFinishedRef.current?.();
-    const cookie = storageGet('udemyCookie');
-    if (!cookie) {
-      setProgress({ progress: 0, status: 'error', message: 'No Udemy cookie found. Please enter your cookie first.' });
-      setRunState('error');
+    if (!cookie || !session) {
       finish();
       return;
     }
 
-    const session = createNewSession(courseId, courseTitle || `Course ${courseId}`, ids, captionsOnly);
     const sessionId = session.id;
-    sessionIdRef.current = sessionId;
     saveSession(session);
-    setCurrentSession(session);
-    setProgress({ progress: 0, status: 'processing', message: captionsOnly ? 'Starting caption download...' : 'Starting note generation...' });
 
     const abortController = new AbortController();
     abortRef.current = abortController;
@@ -336,12 +332,15 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, le
         // Nothing to keep: don't leave an empty "stopped" entry in History.
         deleteSession(sessionId);
       } else {
-        markSession({ status: 'error' });
+        updateSession(sessionId, { status: 'error' });
       }
+      // On unmount there is nothing left to show (and in development React mounts twice,
+      // so the next mount carries on with this same run).
+      if (unmounted) return;
+      setCurrentSession(prev => (prev ? { ...prev, status: 'error' } : prev));
       setProgress(prev => ({ ...prev, status: 'error', message: `Cancelled after ${finishedCount} of ${ids.length} lectures.` }));
       setRunState('cancelled');
-      // On unmount the parent is already moving on (and in development React mounts twice).
-      if (!unmounted) finish();
+      finish();
     });
 
     startEventStream();

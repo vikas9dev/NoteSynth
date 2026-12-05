@@ -17,6 +17,7 @@ import { classifyYouTubeInput, downloadBlob, safeFileName } from '../utils/youtu
 import type { YoutubeNotesResponse } from '../api/youtube/notes/route';
 import type { YoutubePlaylistResponse } from '../api/youtube/playlist/route';
 import PlaylistPicker from './PlaylistPicker';
+import { useCaptionsOnly } from '../utils/useCaptionsOnly';
 
 const toFileName = (title: string) => `${safeFileName(title, 'youtube-notes')}.md`;
 const download = (content: string, fileName: string) =>
@@ -25,7 +26,7 @@ const download = (content: string, fileName: string) =>
 export default function YouTubePage() {
     const [url, setUrl] = useState('');
     const [title, setTitle] = useState('');
-    const [captionsOnly, setCaptionsOnly] = useState(true);
+    const captionsOnly = useCaptionsOnly();
     const [loading, setLoading] = useState<false | 'video' | 'playlist'>(false);
     const [error, setError] = useState<string | null>(null);
     const [result, setResult] = useState<YoutubeNotesResponse | null>(null);
@@ -43,11 +44,6 @@ export default function YouTubePage() {
         requestRef.current = new AbortController();
         return requestRef.current.signal;
     };
-
-    // Read the saved mode after mount to avoid a hydration mismatch.
-    useEffect(() => {
-        setCaptionsOnly(getSettings().downloadContentType === 'captions-only');
-    }, []);
 
     const loadPlaylist = async (source: string) => {
         setLoading('playlist');

@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { CurriculumItem } from '../../types/udemy';
 import GenerateProgress, { type LecturePosition } from '../../components/GenerateProgress';
 import { ChevronDownIcon, ChevronRightIcon, LockClosedIcon, XMarkIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline';
-import { getSettings } from '../../utils/settings';
+import { useCaptionsOnly } from '../../utils/useCaptionsOnly';
 import { storageGet } from '../../utils/storage';
 import { useDialog } from '../../utils/useDialog';
 import { SparklesIcon } from '@heroicons/react/24/solid';
@@ -42,12 +42,8 @@ export default function CoursePage({ params }: PageProps) {
   const [expandedChapters, setExpandedChapters] = useState<Set<number>>(new Set());
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [showDemoError, setShowDemoError] = useState(false);
-  // Captions-only is the default; read the saved mode after mount to avoid a hydration mismatch.
-  const [captionsOnly, setCaptionsOnly] = useState(true);
-
-  useEffect(() => {
-    setCaptionsOnly(getSettings().downloadContentType === 'captions-only');
-  }, []);
+  // Captions-only is the default; the saved mode is read after hydration.
+  const captionsOnly = useCaptionsOnly();
 
   useEffect(() => {
     if (!id) return;

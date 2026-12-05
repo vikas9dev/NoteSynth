@@ -20,28 +20,6 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
   const [detecting, setDetecting] = useState(false);
   const [detectedFrom, setDetectedFrom] = useState<string | null>(null);
 
-  useEffect(() => {
-    // Load cookie from localStorage on mount
-    const storedCookie = storageGet('udemyCookie');
-    if (storedCookie) {
-      setCookie(storedCookie);
-
-      // If we have stored courses, load them immediately
-      const storedCourses = storageGetJson<unknown>('storedCourses', null);
-      if (Array.isArray(storedCourses)) {
-        onCoursesLoaded(storedCourses as UdemyCourse[]);
-        setSuccess(true);
-        // Revalidate in the background
-        fetchCourses(storedCookie, true);
-      }
-    } else {
-      // No saved cookie (including after using demo mode): try auto-detection.
-      // This only pre-fills the box; demo mode is cleared once the user saves a real cookie.
-      detectBrowserCookie();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Optional: if the server runs on this machine, try to read the Udemy session
   // straight from an installed browser. Silently does nothing if unavailable.
   const detectBrowserCookie = async () => {
@@ -116,6 +94,28 @@ export default function CookieInput({ onCoursesLoaded }: CookieInputProps) {
       }
     }
   };
+
+  // Restore the saved cookie and course list, or try auto-detection. Runs after mount
+  // because storage only exists in the browser (the first render must match the server's).
+  useEffect(() => {
+    const storedCookie = storageGet('udemyCookie');
+    if (!storedCookie) {
+      // No saved cookie (including after using demo mode): try auto-detection.
+      // This only pre-fills the box; demo mode is cleared once the user saves a real cookie.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- shows "detecting" while the request runs; whether to detect depends on browser storage, known only after mount
+      detectBrowserCookie();
+      return;
+    }
+    setCookie(storedCookie);
+    const storedCourses = storageGetJson<unknown>('storedCourses', null);
+    if (Array.isArray(storedCourses)) {
+      // Show the cached list at once, then revalidate in the background.
+      onCoursesLoaded(storedCourses as UdemyCourse[]);
+      setSuccess(true);
+      fetchCourses(storedCookie, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
