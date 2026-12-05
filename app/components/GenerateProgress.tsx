@@ -4,7 +4,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import JSZip from 'jszip';
 import { Progress, GenerationSession, LectureProgress } from '../types/progress';
 import { CheckCircleIcon, XCircleIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline';
-import { getSettings } from '../utils/settings';
+import { getSettings, generationHeaders } from '../utils/settings';
 import { getHistory, saveSession, updateSession, updateLectureInSession, createNewSession, toggleSessionExpanded } from '../utils/history';
 import ProgressTable from './ProgressTable';
 
@@ -208,8 +208,6 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, on
     async function startEventStream() {
       try {
         const settings = getSettings();
-        const encodedPrompt = btoa(unescape(encodeURIComponent(settings.customPrompt)));
-
         const response = await fetch(
           `/api/generate-zip/progress?courseId=${courseId}&lectureIds=${lectureIds.map(id => id.toString()).join(',')}`,
           {
@@ -217,14 +215,7 @@ export default function GenerateProgress({ courseId, courseTitle, lectureIds, on
               'Accept': 'text/event-stream',
               'Cache-Control': 'no-cache',
               'X-Udemy-Cookie': cookie || '',
-              'X-Custom-Prompt-Encoded': encodedPrompt,
-              'X-Download-Content-Type': settings.downloadContentType,
-              ...(settings.downloadContentType === 'ai-notes' && {
-                'X-AI-Provider': settings.aiProvider,
-                ...(settings.anthropicApiKey && { 'X-Anthropic-Api-Key': settings.anthropicApiKey }),
-                ...(settings.groqApiKey && { 'X-Groq-Api-Key': settings.groqApiKey }),
-                ...(settings.geminiApiKey && { 'X-Gemini-Api-Key': settings.geminiApiKey }),
-              }),
+              ...generationHeaders(settings),
             },
             signal: abortController.signal
           }

@@ -1,6 +1,6 @@
 # NoteSynth
 
-Download **Udemy course captions** as clean, organized Markdown files — one ZIP, structured by chapters and lectures. No API key needed.
+Download captions from **Udemy courses** and **YouTube videos** as clean, organized Markdown files. No API key needed.
 
 NoteSynth has two modes:
 
@@ -115,9 +115,24 @@ NoteSynth is built to handle the aggressive rate limits of free-tier Groq and Ge
 
 ---
 
+## ▶️ YouTube Videos
+
+Open **YouTube** in the header, paste a video link (`youtube.com/watch?v=…`, `youtu.be/…`, Shorts, embeds and live links all work) and click **Download Captions**. You get one Markdown file named after the video.
+
+- Works with any public video that has captions, including auto-generated ones.
+- Uses the same mode as Udemy: raw captions by default, or AI notes when **AI Transformed Notes** is selected in Settings (same providers and keys).
+- No YouTube account or API key is needed.
+
+## 📁 File Upload (Coming Soon)
+
+Notes from your own audio and video files are planned. The **File Upload** page in the header previews what's coming; it doesn't process files yet.
+
+---
+
 ## ✨ Features
 
 - 📝 **Captions by Default**: Raw lecture captions as Markdown — no API key or AI credits needed
+- ▶️ **YouTube Videos**: Paste a link to get any captioned video as Markdown or AI notes
 - 🍪 **Automatic Cookie Detection**: On local runs, your Udemy login is found in your browser and filled in for you
 - 🤖 **Optional AI Notes**: Claude (auto-detected Claude Code CLI, or an API key), Groq or Gemini, with your own custom prompt
 - 📚 **Organized Output**: ZIP files structured by chapters and lecture indices; choose **Chapter-based** or **Section-based** files

@@ -169,3 +169,22 @@ export function getPromptWithTranscript(transcript: string, customPrompt?: strin
     const prompt = customPrompt || getSettings().customPrompt;
     return prompt.replace('{{TRANSCRIPT}}', transcript);
 }
+
+/**
+ * Request headers that tell the server which mode to use and, in AI notes mode,
+ * which provider and keys. Keys are only sent in AI notes mode.
+ */
+export function generationHeaders(settings: NoteSynthSettings): Record<string, string> {
+    const headers: Record<string, string> = {
+        // Base64 so Unicode in the prompt survives HTTP headers.
+        'X-Custom-Prompt-Encoded': btoa(unescape(encodeURIComponent(settings.customPrompt))),
+        'X-Download-Content-Type': settings.downloadContentType,
+    };
+    if (settings.downloadContentType === 'ai-notes') {
+        headers['X-AI-Provider'] = settings.aiProvider;
+        if (settings.anthropicApiKey) headers['X-Anthropic-Api-Key'] = settings.anthropicApiKey;
+        if (settings.groqApiKey) headers['X-Groq-Api-Key'] = settings.groqApiKey;
+        if (settings.geminiApiKey) headers['X-Gemini-Api-Key'] = settings.geminiApiKey;
+    }
+    return headers;
+}

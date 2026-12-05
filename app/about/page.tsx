@@ -83,7 +83,7 @@ export default function AboutPage() {
                         About <span className="gradient-text">NoteSynth</span>
                     </h1>
                     <p className="text-lg text-gray-600 dark:text-gray-400 max-w-[42rem] mx-auto">
-                        NoteSynth downloads your Udemy course captions as clean, organized Markdown files, and can optionally
+                        NoteSynth downloads captions from Udemy courses and YouTube videos as clean, organized Markdown files, and can optionally
                         turn them into structured study notes with AI. It&apos;s free and open source.
                     </p>
                 </header>
@@ -125,9 +125,31 @@ export default function AboutPage() {
                     </div>
                 </section>
 
+                {/* Sources */}
+                <section className="mb-12" aria-labelledby="sources-heading">
+                    <h2 id="sources-heading" className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Sources</h2>
+                    <ul className="grid sm:grid-cols-3 gap-4">
+                        {[
+                            { name: 'Udemy courses', href: '/', text: 'Whole courses, chapters or single lectures, as one organized ZIP.', soon: false },
+                            { name: 'YouTube videos', href: '/youtube', text: 'Paste a link to any public video with captions and get one Markdown file.', soon: false },
+                            { name: 'File Upload', href: '/file', text: 'Your own audio and video recordings.', soon: true },
+                        ].map((src) => (
+                            <li key={src.name}>
+                                <Link href={src.href} className="block h-full glass-card rounded-2xl p-5 hover:shadow-lg transition-shadow">
+                                    <span className="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
+                                        {src.name}
+                                        {src.soon && <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">Soon</span>}
+                                    </span>
+                                    <span className="block text-sm text-gray-600 dark:text-gray-400 mt-1">{src.text}</span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+
                 {/* How to use */}
                 <section className="mb-12">
-                    <SectionTitle icon={ListBulletIcon} gradient="from-blue-500 to-cyan-500">How to Use</SectionTitle>
+                    <SectionTitle icon={ListBulletIcon} gradient="from-blue-500 to-cyan-500">How to Use with Udemy</SectionTitle>
                     <ol className="glass-card rounded-2xl p-6 space-y-5">
                         {steps.map((step, i) => (
                             <li key={step.title} className="flex items-start gap-4">
@@ -141,6 +163,10 @@ export default function AboutPage() {
                             </li>
                         ))}
                     </ol>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-4">
+                        For YouTube, open <Link href="/youtube" className="text-indigo-600 dark:text-indigo-400 hover:underline">YouTube</Link> in the header,
+                        paste a video link and click Download Captions. No cookie or account is needed.
+                    </p>
                 </section>
 
                 {/* Getting started */}
