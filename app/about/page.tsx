@@ -218,7 +218,8 @@ export default function AboutPage() {
                     <ul className="glass-card rounded-2xl p-6 space-y-3 text-sm text-gray-600 dark:text-gray-400">
                         {[
                             'Your Udemy cookie, API keys, course list and history are stored in your browser, not on a server.',
-                            'They are sent only to the NoteSynth server you are using, which uses them to talk to Udemy and the AI provider.',
+                            'Running NoteSynth locally? The server is your own computer, so nothing leaves it except what has to: your cookie goes to Udemy to fetch your captions, and in AI Notes mode the transcript goes to the AI provider you chose.',
+                            'On Docker or a hosted site, your data also passes through that server, which uses it only to talk to Udemy and the AI provider.',
                             'Cookie detection and the Claude Code CLI only work for requests from the same machine (localhost), so other devices can\'t use your logins.',
                             'Claude Code runs with no tools and no MCP servers, so lecture text can only produce text.',
                             'Server logs record progress only. Cookies, API keys and signed caption URLs are never logged.',

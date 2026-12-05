@@ -104,6 +104,7 @@ Prefer NoteSynth to write the notes for you? Each lecture's captions are rewritt
 - **Claude Code CLI safety:** it runs headless (`claude -p`) with **no tools and no MCP servers**, in an empty temporary folder, so lecture text can only produce text. Because it uses your Claude Code login, it is **only used for requests made from the same machine via `localhost`**.
 - **Claude API:** server-side refusal fallback is enabled, so if the model declines a request the API retries it on a suitable fallback model.
 - **Keys entered in Settings** are saved in your browser's local storage, not in a file. They are sent to your NoteSynth server only when generating notes, take precedence over server environment variables, and are never logged. Use **Clear** next to a key to remove it.
+- **Running locally, nothing is shared:** the NoteSynth server is your own computer. Only the necessary requests leave it — your cookie to Udemy to fetch captions and, in AI Notes mode, the transcript to the AI provider you chose.
 
 ### Groq / Gemini Rate Limiting
 

@@ -64,7 +64,7 @@ export default function HowNoteSynthWorks() {
                                 </p>
                                 <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800">
                                     <p className="text-sm text-blue-700 dark:text-blue-300">
-                                        📝 <strong>Note:</strong> Your cookie is stored in your browser&apos;s local storage. It is sent only to the NoteSynth server you are using, which uses it to call Udemy.
+                                        📝 <strong>Note:</strong> Your cookie is stored in your browser&apos;s local storage. When you run NoteSynth locally, it never leaves your computer except to call Udemy. On a hosted or Docker setup, it passes through that NoteSynth server, which uses it only to call Udemy.
                                     </p>
                                 </div>
                             </div>
