@@ -3,6 +3,7 @@
 import React from 'react';
 import { GenerationSession } from '../types/progress';
 import { ChevronDownIcon, ChevronRightIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { failedLectureCount, isCaptionsOnlySession, succeededLectureCount } from '../utils/history';
 
 interface ProgressTableProps {
     session: GenerationSession;
@@ -11,7 +12,29 @@ interface ProgressTableProps {
     isActive?: boolean;
 }
 
-function StatusIcon({ status }: { status: 'pending' | 'fetching' | 'calling' | 'done' | 'error' | 'retrying' | 'skipped' }) {
+type Status = 'pending' | 'fetching' | 'calling' | 'done' | 'error' | 'retrying' | 'skipped';
+
+const STATUS_LABELS: Record<Status, string> = {
+    pending: 'Waiting',
+    fetching: 'Fetching',
+    calling: 'Working',
+    retrying: 'Retrying',
+    done: 'Done',
+    skipped: 'Skipped',
+    error: 'Failed',
+};
+
+/** Emoji for sighted users, with a text label for screen readers (status isn't conveyed by colour alone). */
+function StatusIcon({ status }: { status: Status }) {
+    return (
+        <span title={STATUS_LABELS[status] ?? 'Waiting'}>
+            <span aria-hidden="true"><StatusEmoji status={status} /></span>
+            <span className="sr-only">{STATUS_LABELS[status] ?? 'Waiting'}</span>
+        </span>
+    );
+}
+
+function StatusEmoji({ status }: { status: Status }) {
     switch (status) {
         case 'pending':
             return <span className="text-gray-400">⏳</span>;
@@ -55,34 +78,32 @@ function formatDate(timestamp: number): string {
 }
 
 export default function ProgressTable({ session, onToggle, onDelete, isActive = false }: ProgressTableProps) {
-    // Newer sessions record the mode; older history entries fall back to inferring it.
-    const isCaptionsOnly = session.captionsOnly
-        ?? (session.lectures.length > 0 && session.lectures.every(l => l.llmStatus === 'skipped' || l.llmStatus === 'pending'));
-
-    const completedCount = isCaptionsOnly
-        ? session.lectures.filter(l => l.captionStatus === 'done').length
-        : session.lectures.filter(l => l.llmStatus === 'done' || l.llmStatus === 'skipped').length;
-    const errorCount = isCaptionsOnly
-        ? session.lectures.filter(l => l.captionStatus === 'error').length
-        : session.lectures.filter(l => l.llmStatus === 'error').length;
+    const isCaptionsOnly = isCaptionsOnlySession(session);
+    const completedCount = succeededLectureCount(session);
+    const errorCount = failedLectureCount(session);
+    const tableId = `session-table-${session.id}`;
 
     return (
         <div className={`glass-card rounded-xl overflow-hidden ${isActive ? 'ring-2 ring-indigo-500/30' : ''}`}>
-            {/* Header */}
+            {/* Header: the toggle and the delete button are siblings (a button can't contain a button). */}
+            <div className="flex items-center justify-between gap-2 pr-4 hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors">
             <button
+                type="button"
                 onClick={() => onToggle(session.id)}
-                className="w-full flex items-center justify-between p-4 hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors"
+                aria-expanded={session.expanded}
+                aria-controls={tableId}
+                className="flex-1 min-w-0 text-left p-4 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     {session.expanded ? (
-                        <ChevronDownIcon className="h-5 w-5 text-gray-500" />
+                        <ChevronDownIcon className="h-5 w-5 text-gray-500" aria-hidden="true" />
                     ) : (
-                        <ChevronRightIcon className="h-5 w-5 text-gray-500" />
+                        <ChevronRightIcon className="h-5 w-5 text-gray-500" aria-hidden="true" />
                     )}
 
                     <div className="flex items-center gap-2">
                         {isActive && (
-                            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" aria-hidden="true" />
                         )}
                         <span className="text-sm font-medium text-gray-900 dark:text-white">
                             {formatDate(session.timestamp)} at {formatTime(session.timestamp)}
@@ -105,30 +126,36 @@ export default function ProgressTable({ session, onToggle, onDelete, isActive = 
                         </span>
                     )}
 
+                    {session.status === 'error' && (
+                        <span className="text-xs px-2 py-0.5 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-full font-medium">
+                            Stopped
+                        </span>
+                    )}
+
                     {session.status === 'completed' && session.downloadedFilename && (
-                        <span className="text-xs text-green-600 dark:text-green-400 font-medium flex items-center gap-1">
-                            📁 {session.downloadedFilename}
+                        <span className="text-xs text-green-600 dark:text-green-400 font-medium flex items-center gap-1 break-all">
+                            <span aria-hidden="true">📁</span> {session.downloadedFilename}
                         </span>
                     )}
                 </div>
-
-                {onDelete && session.status !== 'in-progress' && (
-                    <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onDelete(session.id);
-                        }}
-                        className="p-1 text-gray-400 hover:text-red-500 transition-colors"
-                        title="Delete session"
-                    >
-                        <TrashIcon className="h-4 w-4" />
-                    </button>
-                )}
             </button>
+
+            {onDelete && session.status !== 'in-progress' && (
+                <button
+                    type="button"
+                    onClick={() => onDelete(session.id)}
+                    className="p-1 text-gray-400 hover:text-red-500 transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                    title="Delete session"
+                    aria-label="Delete this session from history"
+                >
+                    <TrashIcon className="h-4 w-4" aria-hidden="true" />
+                </button>
+            )}
+            </div>
 
             {/* Table */}
             {session.expanded && (
-                <div className="border-t border-gray-200 dark:border-slate-700 overflow-x-auto">
+                <div id={tableId} className="border-t border-gray-200 dark:border-slate-700 overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead>
                             <tr className="bg-gray-50 dark:bg-slate-800/50">

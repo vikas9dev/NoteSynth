@@ -106,8 +106,10 @@ function chromiumCandidates(browser: string, userDataDir: string, keyName: strin
   for (const profile of listDirs(userDataDir)) {
     if (profile !== 'Default' && !profile.startsWith('Profile ')) continue;
     for (const rel of ['Network/Cookies', 'Cookies']) {
-      const file = path.join(userDataDir, profile, rel);
-      if (fs.existsSync(file)) {
+      // turbopackIgnore: these are browser profile paths on the user's machine,
+      // not project files, so the build mustn't trace them into the output.
+      const file = path.join(/*turbopackIgnore: true*/ userDataDir, profile, rel);
+      if (fs.existsSync(/*turbopackIgnore: true*/ file)) {
         out.push({ browser, profile, file, kind: 'chromium', keyName });
         break;
       }
@@ -199,6 +201,11 @@ function getSafeStoragePassword(keyName: string): Promise<string | null> {
       );
     })();
     passwordCache.set(keyName, lookup);
+    // Only remember successful lookups: a locked keyring may be unlocked later.
+    lookup.then(
+      (password) => { if (!password) passwordCache.delete(keyName); },
+      () => passwordCache.delete(keyName),
+    );
   }
   return passwordCache.get(keyName)!;
 }
@@ -227,7 +234,13 @@ function decryptChromium(encrypted: Buffer, keys: { v10: Buffer | null; v11: Buf
 // Readers
 // ---------------------------------------------------------------------------
 
-const UDEMY_HOST_FILTER = `%udemy.com`;
+/**
+ * SQL condition matching udemy.com and its subdomains only, never look-alike
+ * domains such as "eviludemy.com". `col` is a fixed column name, not user input.
+ */
+function udemyHostCondition(col: 'host_key' | 'host'): string {
+  return `(${col} IN ('udemy.com', '.udemy.com', 'www.udemy.com') OR ${col} LIKE '%.udemy.com')`;
+}
 
 async function readChromium(DatabaseSync: DatabaseSyncCtor, c: Candidate): Promise<FoundCookies | null> {
   const rows = withDbCopy(DatabaseSync, c.file, (db) => {
@@ -237,9 +250,9 @@ async function readChromium(DatabaseSync: DatabaseSyncCtor, c: Candidate): Promi
       .prepare(
         `SELECT name, value, encrypted_value,
                 (last_access_utc / 1000) - 11644473600000 AS last_access_ms FROM cookies
-         WHERE host_key LIKE ? ORDER BY name`,
+         WHERE ${udemyHostCondition('host_key')} ORDER BY name`,
       )
-      .all(UDEMY_HOST_FILTER);
+      .all();
     return { version, cookies };
   });
   if (!rows || rows.cookies.length === 0) return null;
@@ -271,7 +284,7 @@ async function readChromium(DatabaseSync: DatabaseSyncCtor, c: Candidate): Promi
 
 function readFirefox(DatabaseSync: DatabaseSyncCtor, c: Candidate): FoundCookies | null {
   const rows = withDbCopy(DatabaseSync, c.file, (db) =>
-    db.prepare(`SELECT name, value, lastAccessed / 1000 AS last_access_ms FROM moz_cookies WHERE host LIKE ? ORDER BY name`).all(UDEMY_HOST_FILTER),
+    db.prepare(`SELECT name, value, lastAccessed / 1000 AS last_access_ms FROM moz_cookies WHERE ${udemyHostCondition('host')} ORDER BY name`).all(),
   );
   if (!rows || rows.length === 0) return null;
   return {

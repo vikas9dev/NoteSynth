@@ -1,7 +1,8 @@
-'use client';
-
+import { postMetadata } from '../posts';
 import Link from 'next/link';
 import { ArrowLeftIcon, ClockIcon, CalendarIcon, KeyIcon, MagnifyingGlassIcon, CheckCircleIcon, CpuChipIcon, ArchiveBoxIcon, ShieldCheckIcon, CodeBracketIcon, RocketLaunchIcon } from '@heroicons/react/24/outline';
+
+export const metadata = postMetadata('how-notesynth-works');
 
 export default function HowNoteSynthWorks() {
     return (
@@ -44,7 +45,7 @@ export default function HowNoteSynthWorks() {
 
                 {/* The 6-Step Process */}
                 <section className="mb-12">
-                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-8 text-center">The 5-Step Process</h2>
+                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-8 text-center">The 6-Step Process</h2>
 
                     <div className="space-y-6">
                         {/* Step 1 */}

@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { use } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { CurriculumItem } from '../../types/udemy';
-import GenerateProgress from '../../components/GenerateProgress';
-import { ChevronDownIcon, ChevronRightIcon, CheckIcon, LockClosedIcon, XMarkIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline';
-import { getSettings } from '../../utils/settings';
+import GenerateProgress, { type LecturePosition } from '../../components/GenerateProgress';
+import { ChevronDownIcon, ChevronRightIcon, LockClosedIcon, XMarkIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline';
+import { useCaptionsOnly } from '../../utils/useCaptionsOnly';
+import { storageGet } from '../../utils/storage';
+import { useDialog } from '../../utils/useDialog';
 import { SparklesIcon } from '@heroicons/react/24/solid';
 
 interface ChapterData {
@@ -34,22 +36,20 @@ export default function CoursePage({ params }: PageProps) {
   const [selectedLectures, setSelectedLectures] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
+  // The current run (its own key so each run mounts a fresh progress panel) and whether it's still going.
+  const [run, setRun] = useState<{ key: number; lectureIds: number[] } | null>(null);
+  const [runActive, setRunActive] = useState(false);
   const [expandedChapters, setExpandedChapters] = useState<Set<number>>(new Set());
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [showDemoError, setShowDemoError] = useState(false);
-  // Captions-only is the default; read the saved mode after mount to avoid a hydration mismatch.
-  const [captionsOnly, setCaptionsOnly] = useState(true);
-
-  useEffect(() => {
-    setCaptionsOnly(getSettings().downloadContentType === 'captions-only');
-  }, []);
+  // Captions-only is the default; the saved mode is read after hydration.
+  const captionsOnly = useCaptionsOnly();
 
   useEffect(() => {
     if (!id) return;
     const fetchData = async () => {
       try {
-        const demoMode = localStorage.getItem('isDemoMode') === 'true';
+        const demoMode = storageGet('isDemoMode') === 'true';
         setIsDemoMode(demoMode);
 
         if (demoMode) {
@@ -90,7 +90,7 @@ export default function CoursePage({ params }: PageProps) {
             setCurriculum(chapters);
           }
         } else {
-          const cookie = localStorage.getItem('udemyCookie');
+          const cookie = storageGet('udemyCookie');
           if (!cookie) {
             throw new Error('No cookie found. Please go back and enter your Udemy cookie.');
           }
@@ -172,6 +172,19 @@ export default function CoursePage({ params }: PageProps) {
     fetchData();
   }, [id]);
 
+  // Where each lecture sits in the course, so the ZIP follows course order.
+  const lecturePositions = useMemo(() => {
+    const positions: Record<string, LecturePosition> = {};
+    curriculum.forEach((chapter, ci) => chapter.lectures.forEach((lecture, li) => {
+      positions[lecture.id.toString()] = { chapterIndex: ci + 1, lectureIndex: li + 1 };
+    }));
+    return positions;
+  }, [curriculum]);
+
+  const closeDemoError = useCallback(() => setShowDemoError(false), []);
+  const demoDialogRef = useRef<HTMLDivElement>(null);
+  useDialog(showDemoError, closeDemoError, demoDialogRef);
+
   const toggleChapterExpand = (chapterId: number) => {
     const newExpanded = new Set(expandedChapters);
     if (newExpanded.has(chapterId)) {
@@ -182,8 +195,8 @@ export default function CoursePage({ params }: PageProps) {
     setExpandedChapters(newExpanded);
   };
 
-  const toggleChapter = (chapterId: number, lectures: CurriculumItem[], e: React.MouseEvent) => {
-    e.stopPropagation();
+  const toggleChapter = (lectures: CurriculumItem[]) => {
+    if (runActive) return;
     const lectureIds = lectures.map(l => l.id);
     const newSelected = new Set(selectedLectures);
     const allSelected = lectures.every(l => selectedLectures.has(l.id));
@@ -198,6 +211,7 @@ export default function CoursePage({ params }: PageProps) {
   };
 
   const toggleLecture = (lectureId: number) => {
+    if (runActive) return;
     const newSelected = new Set(selectedLectures);
     if (newSelected.has(lectureId)) {
       newSelected.delete(lectureId);
@@ -208,12 +222,14 @@ export default function CoursePage({ params }: PageProps) {
   };
 
   const handleGenerateNotes = () => {
-    if (selectedLectures.size === 0) return;
+    if (selectedLectures.size === 0 || runActive) return;
     if (isDemoMode) {
       setShowDemoError(true);
       return;
     }
-    setIsGenerating(true);
+    // Snapshot the selection: changing it later doesn't affect this run.
+    setRun({ key: Date.now(), lectureIds: Array.from(selectedLectures) });
+    setRunActive(true);
   };
 
   if (loading) {
@@ -343,68 +359,72 @@ export default function CoursePage({ params }: PageProps) {
                 ${allSelected ? 'ring-2 ring-green-500/50' : ''}
               `}
             >
-              {/* Chapter Header */}
+              {/* Chapter Header: expand button and select-all checkbox are siblings. */}
               <div
-                onClick={() => toggleChapterExpand(chapter.id)}
                 className={`
-                  flex items-center gap-3 p-4 cursor-pointer transition-all duration-200
+                  flex items-center gap-3 pr-4 transition-all duration-200
                   hover:bg-gray-50 dark:hover:bg-slate-700/50
                   ${isExpanded ? 'bg-indigo-50/50 dark:bg-indigo-900/20' : ''}
                 `}
               >
-                {/* Expand/Collapse Icon */}
-                <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white shadow-md">
-                  {isExpanded ? (
-                    <ChevronDownIcon className="h-5 w-5" />
-                  ) : (
-                    <ChevronRightIcon className="h-5 w-5" />
-                  )}
-                </div>
-
-                {/* Section Number Badge */}
-                <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gray-100 dark:bg-slate-700 flex items-center justify-center">
-                  <span className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                    {index + 1}
+                <button
+                  type="button"
+                  onClick={() => toggleChapterExpand(chapter.id)}
+                  aria-expanded={isExpanded}
+                  aria-controls={`chapter-${chapter.id}-lectures`}
+                  className="flex-1 min-w-0 flex items-center gap-3 p-4 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
+                >
+                  {/* Expand/Collapse Icon */}
+                  <span className="flex-shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white shadow-md" aria-hidden="true">
+                    {isExpanded ? (
+                      <ChevronDownIcon className="h-5 w-5" />
+                    ) : (
+                      <ChevronRightIcon className="h-5 w-5" />
+                    )}
                   </span>
-                </div>
 
-                {/* Chapter Info */}
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-gray-900 dark:text-white truncate">
-                    {chapter.title}
-                  </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {chapter.lectures.length} lectures
-                    {someSelected && ` • ${selectedCount} selected`}
-                  </p>
-                </div>
+                  {/* Section Number Badge */}
+                  <span className="flex-shrink-0 w-10 h-10 rounded-full bg-gray-100 dark:bg-slate-700 flex items-center justify-center">
+                    <span className="text-sm font-bold text-gray-700 dark:text-gray-300">
+                      <span className="sr-only">Section </span>{index + 1}
+                    </span>
+                  </span>
+
+                  {/* Chapter Info */}
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-gray-900 dark:text-white truncate">
+                      {chapter.title}
+                    </span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                      {chapter.lectures.length} lectures
+                      {someSelected && ` • ${selectedCount} selected`}
+                    </span>
+                  </span>
+                </button>
 
                 {/* Select All Checkbox */}
-                <button
-                  onClick={(e) => toggleChapter(chapter.id, chapter.lectures, e)}
-                  className={`
-                    flex-shrink-0 w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all duration-200
-                    ${allSelected
-                      ? 'bg-gradient-to-r from-indigo-500 to-purple-500 border-transparent'
-                      : someSelected
-                        ? 'border-indigo-400 bg-indigo-100 dark:bg-indigo-900/30'
-                        : 'border-gray-300 dark:border-slate-600 hover:border-indigo-400'
-                    }
-                  `}
-                >
-                  {allSelected && <CheckIcon className="h-4 w-4 text-white" />}
-                  {someSelected && !allSelected && <div className="w-2 h-2 bg-indigo-500 rounded-sm" />}
-                </button>
+                <input
+                  type="checkbox"
+                  checked={allSelected && chapter.lectures.length > 0}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSelected && !allSelected;
+                  }}
+                  onChange={() => toggleChapter(chapter.lectures)}
+                  disabled={runActive || chapter.lectures.length === 0}
+                  aria-label={`Select all lectures in section ${index + 1}: ${chapter.title}`}
+                  className="flex-shrink-0 w-5 h-5 rounded accent-indigo-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                />
               </div>
 
               {/* Expanded Lectures */}
               {isExpanded && (
-                <div className="border-t border-gray-200 dark:border-slate-700 bg-gray-50/50 dark:bg-slate-800/50 p-4 space-y-2">
+                <div id={`chapter-${chapter.id}-lectures`} className="border-t border-gray-200 dark:border-slate-700 bg-gray-50/50 dark:bg-slate-800/50 p-4 space-y-2">
                   {chapter.lectures.map((lecture, lectureIndex) => (
                     <label
                       key={lecture.id}
                       className={`
-                        flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all duration-200
+                        flex items-center gap-3 p-3 rounded-lg transition-all duration-200
+                        ${runActive ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}
                         ${selectedLectures.has(lecture.id)
                           ? 'bg-indigo-50 dark:bg-indigo-900/30 ring-1 ring-indigo-200 dark:ring-indigo-800'
                           : 'hover:bg-white dark:hover:bg-slate-700/50'
@@ -412,7 +432,7 @@ export default function CoursePage({ params }: PageProps) {
                       `}
                     >
                       {/* Lecture Number */}
-                      <span className="flex-shrink-0 w-6 h-6 rounded-full bg-gray-200 dark:bg-slate-600 flex items-center justify-center text-xs font-medium text-gray-600 dark:text-gray-300">
+                      <span className="flex-shrink-0 w-6 h-6 rounded-full bg-gray-200 dark:bg-slate-600 flex items-center justify-center text-xs font-medium text-gray-600 dark:text-gray-300" aria-hidden="true">
                         {lectureIndex + 1}
                       </span>
 
@@ -421,21 +441,14 @@ export default function CoursePage({ params }: PageProps) {
                         {lecture.title}
                       </span>
 
-                      {/* Checkbox */}
-                      <div
-                        className={`
-                          flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-all duration-200
-                          ${selectedLectures.has(lecture.id)
-                            ? 'bg-gradient-to-r from-indigo-500 to-purple-500 border-transparent'
-                            : 'border-gray-300 dark:border-slate-600'
-                          }
-                        `}
-                        onClick={() => toggleLecture(lecture.id)}
-                      >
-                        {selectedLectures.has(lecture.id) && (
-                          <CheckIcon className="h-3 w-3 text-white" />
-                        )}
-                      </div>
+                      {/* Checkbox: inside the label, so clicking the title toggles it too. */}
+                      <input
+                        type="checkbox"
+                        checked={selectedLectures.has(lecture.id)}
+                        onChange={() => toggleLecture(lecture.id)}
+                        disabled={runActive}
+                        className="flex-shrink-0 w-5 h-5 rounded accent-indigo-600 cursor-pointer disabled:cursor-not-allowed"
+                      />
                     </label>
                   ))}
                 </div>
@@ -459,13 +472,13 @@ export default function CoursePage({ params }: PageProps) {
                     {selectedLectures.size} lecture{selectedLectures.size !== 1 ? 's' : ''} selected
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {captionsOnly ? 'Ready to download captions' : 'Ready to generate AI notes'}
+                    {runActive ? 'Run in progress' : captionsOnly ? 'Ready to download captions' : 'Ready to generate AI notes'}
                   </p>
                 </div>
               </div>
               <button
                 onClick={handleGenerateNotes}
-                disabled={selectedLectures.size === 0}
+                disabled={selectedLectures.size === 0 || runActive}
                 className="btn-gradient flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
               >
                 {captionsOnly ? (
@@ -480,13 +493,20 @@ export default function CoursePage({ params }: PageProps) {
         </div>
       </div>
 
-      <GenerateProgress
-        isGenerating={isGenerating}
-        onClose={() => setIsGenerating(false)}
-        courseId={id}
-        courseTitle={courseInfo?.title}
-        lectureIds={Array.from(selectedLectures)}
-      />
+      {run && (
+        <GenerateProgress
+          key={run.key}
+          onClose={() => {
+            setRun(null);
+            setRunActive(false);
+          }}
+          onFinished={() => setRunActive(false)}
+          courseId={id}
+          courseTitle={courseInfo?.title}
+          lectureIds={run.lectureIds}
+          lecturePositions={lecturePositions}
+        />
+      )}
 
       {/* Demo Mode Error Modal */}
       {showDemoError && (
@@ -495,15 +515,22 @@ export default function CoursePage({ params }: PageProps) {
           style={{ padding: '1rem' }}
         >
           <div
+            ref={demoDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="demo-dialog-title"
+            tabIndex={-1}
             className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-700 relative"
             style={{ width: '100%', maxWidth: '480px', padding: '2rem' }}
           >
             {/* Close button */}
             <button
-              onClick={() => setShowDemoError(false)}
+              type="button"
+              onClick={closeDemoError}
+              aria-label="Close"
               className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
             >
-              <XMarkIcon className="h-6 w-6" />
+              <XMarkIcon className="h-6 w-6" aria-hidden="true" />
             </button>
 
             {/* Content centered */}
@@ -514,7 +541,7 @@ export default function CoursePage({ params }: PageProps) {
               </div>
 
               {/* Title */}
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
+              <h3 id="demo-dialog-title" className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
                 Demo Mode
               </h3>
 
@@ -527,7 +554,8 @@ export default function CoursePage({ params }: PageProps) {
               {/* Buttons */}
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
-                  onClick={() => setShowDemoError(false)}
+                  type="button"
+                  onClick={closeDemoError}
                   className="flex-1 py-3 px-6 rounded-xl border-2 border-gray-200 dark:border-slate-600 
                     text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-50 dark:hover:bg-slate-700 transition-all"
                 >

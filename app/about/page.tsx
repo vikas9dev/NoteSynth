@@ -14,8 +14,14 @@ import {
 } from '@heroicons/react/24/outline';
 
 export const metadata: Metadata = {
-    title: 'About NoteSynth',
+    title: 'About',
     description: 'What NoteSynth is, how to set it up, and how its Captions and AI Notes modes work.',
+    alternates: { canonical: '/about' },
+    openGraph: {
+        title: 'About NoteSynth',
+        description: 'What NoteSynth is, how to set it up, and how its Captions and AI Notes modes work.',
+        url: '/about',
+    },
 };
 
 const code = 'px-1.5 py-0.5 bg-gray-200 dark:bg-slate-700 rounded text-sm font-mono';
@@ -53,9 +59,11 @@ const envVars = [
     ['ANTHROPIC_API_KEY', 'Server-wide default Claude API key'],
     ['GROQ_API_KEY', 'Server-wide default Groq key'],
     ['GEMINI_API_KEY', 'Server-wide default Gemini key'],
+    ['GEMINI_MODEL', 'Model for Gemini calls (default: gemini-2.5-flash)'],
     ['CLAUDE_MODEL', 'Model for Claude API calls (default: claude-opus-5-5)'],
     ['CLAUDE_CLI_ENABLED', 'Set to false to never use the Claude Code CLI'],
     ['CLAUDE_CLI_PATH', 'Path to the claude binary (default: claude on PATH)'],
+    ['LOCAL_FEATURES', 'Set to false to turn off cookie detection and the Claude Code CLI (the Docker image does)'],
     ['LOG_DIR', 'Folder for server log files (default: logs/)'],
     ['LOG_TO_FILE', 'Set to false to log to the console only'],
 ];
@@ -83,7 +91,7 @@ export default function AboutPage() {
                         About <span className="gradient-text">NoteSynth</span>
                     </h1>
                     <p className="text-lg text-gray-600 dark:text-gray-400 max-w-[42rem] mx-auto">
-                        NoteSynth downloads your Udemy course captions as clean, organized Markdown files, and can optionally
+                        NoteSynth downloads captions from Udemy courses and YouTube videos as clean, organized Markdown files, and can optionally
                         turn them into structured study notes with AI. It&apos;s free and open source.
                     </p>
                 </header>
@@ -125,9 +133,27 @@ export default function AboutPage() {
                     </div>
                 </section>
 
+                {/* Sources */}
+                <section className="mb-12" aria-labelledby="sources-heading">
+                    <h2 id="sources-heading" className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Sources</h2>
+                    <ul className="grid sm:grid-cols-2 gap-4">
+                        {[
+                            { name: 'Udemy courses', href: '/', text: 'Whole courses, chapters or single lectures, as one organized ZIP.' },
+                            { name: 'YouTube videos & playlists', href: '/youtube', text: 'Paste a video link for one Markdown file, or a playlist link to pick videos and get one ZIP.' },
+                        ].map((src) => (
+                            <li key={src.name}>
+                                <Link href={src.href} className="block h-full glass-card rounded-2xl p-5 hover:shadow-lg transition-shadow">
+                                    <span className="block font-semibold text-gray-900 dark:text-white">{src.name}</span>
+                                    <span className="block text-sm text-gray-600 dark:text-gray-400 mt-1">{src.text}</span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+
                 {/* How to use */}
                 <section className="mb-12">
-                    <SectionTitle icon={ListBulletIcon} gradient="from-blue-500 to-cyan-500">How to Use</SectionTitle>
+                    <SectionTitle icon={ListBulletIcon} gradient="from-blue-500 to-cyan-500">How to Use with Udemy</SectionTitle>
                     <ol className="glass-card rounded-2xl p-6 space-y-5">
                         {steps.map((step, i) => (
                             <li key={step.title} className="flex items-start gap-4">
@@ -141,6 +167,10 @@ export default function AboutPage() {
                             </li>
                         ))}
                     </ol>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-4">
+                        For YouTube, open <Link href="/youtube" className="text-indigo-600 dark:text-indigo-400 hover:underline">YouTube</Link> in the header,
+                        paste a video link and click Download Captions, or a playlist link and click Load Playlist to pick videos. No cookie or account is needed.
+                    </p>
                 </section>
 
                 {/* Getting started */}
@@ -213,7 +243,7 @@ export default function AboutPage() {
                 </section>
 
                 {/* Privacy */}
-                <section className="mb-12">
+                <section id="privacy" className="mb-12 scroll-mt-24">
                     <SectionTitle icon={ShieldCheckIcon} gradient="from-pink-500 to-rose-500">Privacy &amp; Security</SectionTitle>
                     <ul className="glass-card rounded-2xl p-6 space-y-3 text-sm text-gray-600 dark:text-gray-400">
                         {[

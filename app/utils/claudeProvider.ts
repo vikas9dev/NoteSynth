@@ -19,12 +19,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
+import pLimit from 'p-limit';
 import { createLogger } from './logger';
 
 const log = createLogger('claude');
 
 const CLI_PATH = process.env.CLAUDE_CLI_PATH || 'claude';
 const CLI_TIMEOUT_MS = 5 * 60 * 1000;
+/** How long the CLI gets to exit after SIGTERM before it is killed outright. */
+const CLI_KILL_GRACE_MS = 5000;
+/** At most this many CLI runs at once across all requests, so a big job can't swamp the machine. */
+const cliLimit = pLimit(2);
 const API_MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
 
 export interface ClaudeCliStatus {
@@ -41,7 +46,7 @@ export function detectClaudeCli(): Promise<ClaudeCliStatus> {
   if (cliCache && Date.now() - cliCache.at < CLI_CACHE_MS) return Promise.resolve(cliCache.status);
 
   return new Promise((resolve) => {
-    execFile(CLI_PATH, ['--version'], { timeout: 10000 }, (err, stdout) => {
+    execFile(/*turbopackIgnore: true*/ CLI_PATH, ['--version'], { timeout: 10000 }, (err, stdout) => {
       const status: ClaudeCliStatus = err
         ? { available: false }
         : { available: true, version: stdout.trim().split(/\s+/)[0] || undefined };
@@ -64,31 +69,55 @@ interface CliJsonResult {
 }
 
 /** Generate notes with the local Claude Code CLI (no tools, no MCP, empty cwd). */
-export async function generateWithClaudeCli(prompt: string): Promise<string> {
+export function generateWithClaudeCli(prompt: string, signal?: AbortSignal): Promise<string> {
+  return cliLimit(() => runClaudeCli(prompt, signal));
+}
+
+async function runClaudeCli(prompt: string, signal?: AbortSignal): Promise<string> {
+  signal?.throwIfAborted();
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'notesynth-claude-'));
   try {
     const stdout = await new Promise<string>((resolve, reject) => {
       const child = spawn(
-        CLI_PATH,
+        /*turbopackIgnore: true*/ CLI_PATH,
         ['-p', '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--no-session-persistence'],
         { cwd: workDir, stdio: ['pipe', 'pipe', 'pipe'] },
       );
 
       let out = '';
       let err = '';
-      const timer = setTimeout(() => {
+      let killTimer: NodeJS.Timeout | undefined;
+      // SIGTERM first; SIGKILL if the CLI ignores it.
+      const stop = () => {
+        if (child.exitCode !== null || child.signalCode !== null) return;
         child.kill('SIGTERM');
+        killTimer ??= setTimeout(() => child.kill('SIGKILL'), CLI_KILL_GRACE_MS);
+      };
+      const timer = setTimeout(() => {
+        stop();
         reject(new Error(`Claude CLI timed out after ${CLI_TIMEOUT_MS / 1000}s`));
       }, CLI_TIMEOUT_MS);
+      const onAbort = () => {
+        stop();
+        reject(signal?.reason ?? new Error('Aborted'));
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+      };
 
       child.stdout.on('data', (d) => (out += d));
       child.stderr.on('data', (d) => (err += d));
+      // The child may exit before reading stdin; 'close' reports that.
+      child.stdin.on('error', () => {});
       child.on('error', (e) => {
-        clearTimeout(timer);
+        cleanup();
         reject(e);
       });
       child.on('close', (code) => {
-        clearTimeout(timer);
+        cleanup();
+        if (killTimer) clearTimeout(killTimer);
         if (code === 0 || out.trim().startsWith('{')) resolve(out);
         else reject(new Error(`Claude CLI exited with code ${code}: ${err.trim().slice(0, 300)}`));
       });
@@ -114,7 +143,7 @@ export async function generateWithClaudeCli(prompt: string): Promise<string> {
 }
 
 /** Generate notes with the Claude API. */
-export async function generateWithClaudeApi(prompt: string, apiKey?: string): Promise<string> {
+export async function generateWithClaudeApi(prompt: string, apiKey?: string, signal?: AbortSignal): Promise<string> {
   const client = new Anthropic(apiKey ? { apiKey } : {});
 
   const stream = client.beta.messages.stream({
@@ -125,7 +154,7 @@ export async function generateWithClaudeApi(prompt: string, apiKey?: string): Pr
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     messages: [{ role: 'user', content: prompt }],
-  });
+  }, { signal });
   const message = await stream.finalMessage();
 
   if (message.stop_reason === 'refusal') {

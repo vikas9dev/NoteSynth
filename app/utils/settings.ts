@@ -1,6 +1,8 @@
 // Settings utility for NoteSynth
 // Handles localStorage persistence and prompt sanitization
 
+import { storageGet, storageRemove, storageSet } from './storage';
+
 export interface NoteSynthSettings {
     customPrompt: string;
     outputFormat: 'file-per-chapter' | 'file-per-section';
@@ -95,7 +97,7 @@ export function getSettings(): NoteSynthSettings {
     }
 
     try {
-        const stored = localStorage.getItem(SETTINGS_KEY);
+        const stored = storageGet(SETTINGS_KEY);
         if (!stored) {
             return DEFAULT_SETTINGS;
         }
@@ -147,7 +149,9 @@ export function saveSettings(settings: NoteSynthSettings): { success: boolean; e
             geminiApiKey: settings.geminiApiKey.trim(),
         };
 
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(toSave));
+        if (!storageSet(SETTINGS_KEY, JSON.stringify(toSave))) {
+            return { success: false, error: 'Your browser blocked saving settings (storage is full or disabled)' };
+        }
         return { success: true };
     } catch {
         return { success: false, error: 'Failed to save settings to localStorage' };
@@ -155,17 +159,38 @@ export function saveSettings(settings: NoteSynthSettings): { success: boolean; e
 }
 
 /**
- * Reset settings to defaults
+ * Reset settings to defaults, keeping any saved API keys.
+ * Returns the settings now in effect.
  */
-export function resetSettings(): void {
-    if (typeof window === 'undefined') return;
-    localStorage.removeItem(SETTINGS_KEY);
+export function resetSettings(): NoteSynthSettings {
+    const { anthropicApiKey, groqApiKey, geminiApiKey } = getSettings();
+    storageRemove(SETTINGS_KEY);
+    const kept: NoteSynthSettings = { ...DEFAULT_SETTINGS, anthropicApiKey, groqApiKey, geminiApiKey };
+    if (anthropicApiKey || groqApiKey || geminiApiKey) saveSettings(kept);
+    return kept;
 }
 
 /**
- * Get the prompt with transcript inserted
+ * Request headers that tell the server which mode to use and, in AI notes mode,
+ * which provider and keys. Keys are only sent in AI notes mode.
  */
-export function getPromptWithTranscript(transcript: string, customPrompt?: string): string {
-    const prompt = customPrompt || getSettings().customPrompt;
-    return prompt.replace('{{TRANSCRIPT}}', transcript);
+export function generationHeaders(settings: NoteSynthSettings): Record<string, string> {
+    const headers: Record<string, string> = {
+        'X-Download-Content-Type': settings.downloadContentType,
+    };
+    if (settings.downloadContentType === 'ai-notes') {
+        headers['X-AI-Provider'] = settings.aiProvider;
+        if (settings.anthropicApiKey) headers['X-Anthropic-Api-Key'] = settings.anthropicApiKey;
+        if (settings.groqApiKey) headers['X-Groq-Api-Key'] = settings.groqApiKey;
+        if (settings.geminiApiKey) headers['X-Gemini-Api-Key'] = settings.geminiApiKey;
+    }
+    return headers;
+}
+
+/**
+ * Request body fields for generation. The prompt goes in the body, not a header:
+ * a long prompt can push the headers past the server's 16 KB limit (HTTP 431).
+ */
+export function generationBody(settings: NoteSynthSettings): { customPrompt?: string } {
+    return settings.downloadContentType === 'ai-notes' ? { customPrompt: settings.customPrompt } : {};
 }

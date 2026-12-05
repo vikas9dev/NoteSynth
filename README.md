@@ -1,6 +1,6 @@
 # NoteSynth
 
-Download **Udemy course captions** as clean, organized Markdown files — one ZIP, structured by chapters and lectures. No API key needed.
+Download captions from **Udemy courses** and **YouTube videos** as clean, organized Markdown files. No API key needed.
 
 NoteSynth has two modes:
 
@@ -42,6 +42,8 @@ npm run dev
 ```
 
 Open http://localhost:3000. Running locally also enables **automatic Udemy cookie detection** and the **Claude Code CLI** for AI notes.
+
+`npm run dev` and `npm start` listen on `127.0.0.1` only, so other devices on your network can't reach the server. Those two features act with your own browser login and Claude account. To open NoteSynth to your network (`npm run dev -- -H 0.0.0.0`), also set `LOCAL_FEATURES=false` to turn them off; never expose them beyond your machine. The Docker image sets `LOCAL_FEATURES=false` for you.
 
 ---
 
@@ -115,12 +117,29 @@ NoteSynth is built to handle the aggressive rate limits of free-tier Groq and Ge
 
 ---
 
+## ▶️ YouTube Videos and Playlists
+
+Open **YouTube** in the header and paste a link.
+
+- **A video** (`youtube.com/watch?v=…`, `youtu.be/…`, Shorts, embeds and live links all work): click **Download Captions** to get one Markdown file named after the video.
+- **A playlist** (`youtube.com/playlist?list=…`): click **Load Playlist** to see its videos, tick the ones you want (all are selected by default) and download them as one ZIP, one Markdown file per video, numbered in playlist order. If you paste a video opened from a playlist, the page offers to load the whole playlist instead.
+
+Good to know:
+
+- Works with any public or unlisted video or playlist that has captions, including auto-generated ones. Playlists list up to 500 videos.
+- Videos are fetched one at a time with a short pause, so YouTube doesn't rate-limit you. In AI notes mode each video takes about 20–60 seconds.
+- Uses the same mode as Udemy: raw captions by default, or AI notes when **AI Transformed Notes** is selected in Settings (same providers and keys).
+- No YouTube account or API key is needed.
+
+---
+
 ## ✨ Features
 
 - 📝 **Captions by Default**: Raw lecture captions as Markdown — no API key or AI credits needed
+- ▶️ **YouTube Videos and Playlists**: Paste a video link for one file, or a playlist link to pick videos and get one ZIP
 - 🍪 **Automatic Cookie Detection**: On local runs, your Udemy login is found in your browser and filled in for you
 - 🤖 **Optional AI Notes**: Claude (auto-detected Claude Code CLI, or an API key), Groq or Gemini, with your own custom prompt
-- 📚 **Organized Output**: ZIP files structured by chapters and lecture indices; choose **Chapter-based** or **Section-based** files
+- 📚 **Organized Output**: ZIP files structured by chapters and lecture indices; choose **one file per lecture** or **one file per section**
 - 📦 **One-Click Export**: Batch download entire chapters as a single ZIP
 - 📊 **Real-Time Progress**: Lecture-by-lecture status, with the reason shown when something fails
 - 📜 **Generation History**: Track all your past sessions in the History page, with download filenames
@@ -129,7 +148,7 @@ NoteSynth is built to handle the aggressive rate limits of free-tier Groq and Ge
 
 | Output format | Generation history |
 |:---:|:---:|
-| <img src="https://raw.githubusercontent.com/vikas9dev/NoteSynth/main/public/img/settings-output-format.png" alt="Settings, Output Format tab: one file per chapter (default) or one file per section" width="400"> | <img src="https://raw.githubusercontent.com/vikas9dev/NoteSynth/main/public/img/generation-history.png" alt="Generation History page listing past sessions with lecture counts and ZIP filenames" width="400"> |
+| <img src="https://raw.githubusercontent.com/vikas9dev/NoteSynth/main/public/img/settings-output-format.png" alt="Settings, Output Format tab: one file per lecture (default) or one file per section" width="400"> | <img src="https://raw.githubusercontent.com/vikas9dev/NoteSynth/main/public/img/generation-history.png" alt="Generation History page listing past sessions with lecture counts and ZIP filenames" width="400"> |
 
 ---
 
@@ -143,9 +162,11 @@ Everything can be done from the app. These environment variables are only for se
 | `ANTHROPIC_API_KEY` | AI Notes | Server-wide default Claude API key (a key in Settings takes precedence) |
 | `GROQ_API_KEY` | AI Notes | Server-wide default Groq key |
 | `GEMINI_API_KEY` | AI Notes | Server-wide default Gemini key |
+| `GEMINI_MODEL` | AI Notes | Model for Gemini calls (default: `gemini-2.5-flash`) |
 | `CLAUDE_MODEL` | AI Notes | Model for Claude API calls (default: `claude-opus-5-5`) |
 | `CLAUDE_CLI_ENABLED` | AI Notes | Set to `false` to never use the Claude Code CLI |
 | `CLAUDE_CLI_PATH` | AI Notes | Path to the `claude` binary (default: `claude` on `PATH`) |
+| `LOCAL_FEATURES` | Both | Set to `false` to turn off cookie detection and the Claude Code CLI (the Docker image does) |
 | `LOG_DIR` | Both | Folder for server log files (default: `logs/`) |
 | `LOG_TO_FILE` | Both | Set to `false` to log to the console only |
 

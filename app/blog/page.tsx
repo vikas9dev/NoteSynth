@@ -1,59 +1,17 @@
-'use client';
-
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { BookOpenIcon, ClockIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
+import { blogs } from './posts';
 
-// Blog metadata - in a real app this would come from a CMS or file system
-const blogs = [
-    {
-        slug: 'claude-integration',
-        title: 'AI Notes with Claude: Claude Code CLI or API Key',
-        description: 'Claude is now the default AI for notes. Already use Claude Code? NoteSynth detects it automatically, no key needed. Otherwise paste a Claude API key in Settings. Here is how both work and which to pick.',
-        readTime: '6 min',
-        date: 'December 2026',
-        featured: true,
+export const metadata: Metadata = {
+    title: 'Blog',
+    description: 'Guides and release notes for NoteSynth: Udemy and YouTube captions as Markdown, optional AI notes with Claude, Groq or Gemini.',
+    openGraph: {
+        title: 'NoteSynth Blog',
+        description: 'Guides and release notes for NoteSynth.',
+        type: 'website',
     },
-    {
-        slug: 'automatic-cookie-detection',
-        title: 'No More Copy-Pasting: Automatic Cookie Detection',
-        description: 'Running NoteSynth on your own computer? It can now find your Udemy login in Chrome, Brave, Edge or Firefox and fill in the cookie for you. Here is how it works and how it keeps your data safe.',
-        readTime: '5 min',
-        date: 'December 2026',
-        featured: false,
-    },
-    {
-        slug: 'history-and-progress',
-        title: 'Real-Time Progress & Generation History',
-        description: 'Watch your notes being generated in real-time with our new progress table. Plus, track all your past sessions in the dedicated History page.',
-        readTime: '3 min',
-        date: 'February 2026',
-        featured: false,
-    },
-    {
-        slug: 'new-features-customization',
-        title: 'Introducing Complete Customization: NoteSynth 2.0',
-        description: 'Take full control of your notes with custom AI prompts and flexible output formats. Learn how to tailor NoteSynth to your learning style.',
-        readTime: '4 min',
-        date: 'February 2026',
-        featured: false,
-    },
-    {
-        slug: 'what-is-notesynth',
-        title: 'Transform Your Udemy Course Videos into Beautiful Study Notes with NoteSynth',
-        description: 'Discover how NoteSynth downloads your Udemy course captions as Markdown, and can optionally turn them into well-structured study notes with AI.',
-        readTime: '5 min',
-        date: 'February 2026',
-        featured: false,
-    },
-    {
-        slug: 'how-notesynth-works',
-        title: 'How NoteSynth Works: A Behind-the-Scenes Look',
-        description: 'Ever wondered how NoteSynth transforms video lectures into perfectly formatted study notes? Learn about the 5-step process and technical architecture.',
-        readTime: '7 min',
-        date: 'February 2026',
-        featured: false,
-    },
-];
+};
 
 export default function BlogPage() {
     return (

@@ -1,5 +1,4 @@
-'use client';
-
+import { postMetadata } from '../posts';
 import Link from 'next/link';
 import BlogFigure from '../../components/BlogFigure';
 import {
@@ -42,6 +41,8 @@ function Cell({ value, label }: { value: string | boolean; label: string }) {
 }
 
 const code = 'px-1.5 py-0.5 bg-gray-200 dark:bg-slate-700 rounded text-sm font-mono';
+
+export const metadata = postMetadata('claude-integration');
 
 export default function ClaudeIntegration() {
     return (
