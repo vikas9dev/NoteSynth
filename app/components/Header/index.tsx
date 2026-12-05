@@ -25,9 +25,17 @@ export default function Header() {
   }, []);
 
   const toggleDarkMode = () => {
-    document.documentElement.classList.toggle('dark');
-    setIsDark(!isDark);
+    const next = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', next);
+    try {
+      localStorage.setItem('theme', next ? 'dark' : 'light');
+    } catch {
+      // Storage blocked (e.g. private mode): the choice lasts for this page only.
+    }
+    setIsDark(next);
   };
+
+  const themeLabel = isDark ? 'Switch to light mode' : 'Switch to dark mode';
 
   return (
     <header
@@ -45,7 +53,7 @@ export default function Header() {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center space-x-6">
+        <nav className="hidden md:flex items-center space-x-6" aria-label="Main">
           <Link
             href="/"
             className="text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200 relative group"
@@ -95,23 +103,28 @@ export default function Header() {
 
           {/* Dark Mode Toggle */}
           <button
+            type="button"
             onClick={toggleDarkMode}
             className="p-2 rounded-lg bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 transition-all duration-300 group"
-            aria-label="Toggle dark mode"
+            aria-label={themeLabel}
+            title={themeLabel}
           >
             {isDark ? (
-              <SunIcon className="h-5 w-5 text-yellow-500 group-hover:rotate-180 transition-transform duration-500" />
+              <SunIcon aria-hidden="true" className="h-5 w-5 text-yellow-500 group-hover:rotate-180 transition-transform duration-500" />
             ) : (
-              <MoonIcon className="h-5 w-5 text-indigo-600 group-hover:-rotate-12 transition-transform duration-500" />
+              <MoonIcon aria-hidden="true" className="h-5 w-5 text-indigo-600 group-hover:-rotate-12 transition-transform duration-500" />
             )}
           </button>
         </nav>
 
         {/* Mobile Menu Button */}
         <button
+          type="button"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           className="md:hidden p-2 rounded-lg bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors duration-200"
-          aria-label="Toggle menu"
+          aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={isMobileMenuOpen}
+          aria-controls="mobile-menu"
         >
           {isMobileMenuOpen ? (
             <XMarkIcon className="h-6 w-6 text-gray-700 dark:text-gray-300" />
@@ -123,8 +136,8 @@ export default function Header() {
 
       {/* Mobile Navigation */}
       {isMobileMenuOpen && (
-        <div className="md:hidden py-4 border-t border-gray-200 dark:border-slate-700 slide-in">
-          <nav className="flex flex-col space-y-3">
+        <div id="mobile-menu" className="md:hidden py-4 border-t border-gray-200 dark:border-slate-700 slide-in">
+          <nav className="flex flex-col space-y-3" aria-label="Mobile">
             <Link
               href="/"
               className="text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200 px-2 py-1"
@@ -172,6 +185,7 @@ export default function Header() {
 
             {/* Dark Mode Toggle for Mobile */}
             <button
+              type="button"
               onClick={toggleDarkMode}
               className="flex items-center space-x-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200 px-2 py-1"
             >

@@ -1,6 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
 @import "tailwindcss";
 
+/* dark: utilities follow the .dark class on <html> (set by the theme toggle), not only the OS setting */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ============================================
    DESIGN SYSTEM FOUNDATION
    ============================================ */
