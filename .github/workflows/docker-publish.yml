@@ -61,6 +61,8 @@ jobs:
           push: true
           # Multi-arch only for releases; fast amd64-only builds otherwise.
           platforms: ${{ env.VERSION != '' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -83,3 +85,5 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: ${{ env.IMAGE_NAME }}
           readme-filepath: ./README.md
+          # Max 100 characters. Keep in sync with docs/docker-hub-content.md.
+          short-description: Udemy and YouTube captions as Markdown, with optional AI notes via Claude, Groq or Gemini
